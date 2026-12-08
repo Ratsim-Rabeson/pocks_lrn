@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { cardToString, parseCards } from '../../engine/cards';
+import { STYLE_NAMES_FR, decide, type BotProfile, type BotStyle } from '../../game/bots';
+import { adviseFor, mistakeQuestion } from '../../game/coach';
+import { loadPlayConfig } from '../../game/playConfig';
+import { Table, type Action } from '../../game/table';
+import { addToReview } from '../../training/srs';
+import { CardRow, CardView } from '../components/CardView';
+import { href } from '../router';
+import type { Settings } from '../settings';
+
+const BOT_NAMES = ['Alex', 'Billie', 'Charlie', 'Dani', 'Eden', 'Fran', 'Gabi', 'Hugo'];
+const STYLES: BotStyle[] = ['tag', 'lap', 'maniac', 'gto'];
+const HERO = 0;
+
+function buildTable() {
+  const cfg = loadPlayConfig();
+  const profiles: (BotProfile | null)[] = [null];
+  const seats = [{ name: 'Toi', stack: cfg.stackBB * cfg.bigBlind, isHuman: true }];
+  for (let i = 1; i < cfg.players; i++) {
+    const style = cfg.botStyle === 'mix' ? STYLES[(i - 1) % STYLES.length] : cfg.botStyle;
+    profiles.push({ style, level: cfg.botLevel });
+    seats.push({ name: BOT_NAMES[i - 1], stack: cfg.stackBB * cfg.bigBlind, isHuman: false });
+  }
+  const table = new Table(seats, { smallBlind: cfg.smallBlind, bigBlind: cfg.bigBlind, ante: cfg.ante });
+  return { cfg, table, profiles };
+}
+
+export function PlayTable({ settings }: { settings: Settings }) {
+  const [{ cfg, table, profiles }] = useState(buildTable);
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((v) => v + 1);
+  const [raiseTo, setRaiseTo] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
+  const [coachNotes, setCoachNotes] = useState<string[]>([]);
+  const [session, setSession] = useState({ hands: 0, net: 0, mistakes: 0 });
+  const startStack = cfg.stackBB * cfg.bigBlind;
+
+  const startHand = useCallback(() => {
+    if (cfg.botsRebuy) {
+      for (const p of table.players) {
+        if (!p.isHuman && p.stack === 0) {
+          p.stack = startStack;
+          p.out = false;
+        }
+      }
+    }
+    const forced = cfg.heroCards.trim() ? { holes: { [HERO]: parseCards(cfg.heroCards) } } : {};
+    if (table.startHand(forced)) {
+      setCoachNotes([]);
+      refresh();
+    } else refresh();
+  }, [cfg, table, startStack]);
+
+  useEffect(() => {
+    if (table.handNumber === 0) startHand();
+  }, [startHand, table]);
+
+  // Les bots jouent chacun leur tour.
+  useEffect(() => {
+    if (table.handOver || table.toAct < 0 || table.toAct === HERO) return;
+    const seat = table.toAct;
+    const t = setTimeout(() => {
+      table.act(decide(table, seat, profiles[seat]!));
+      refresh();
+    }, cfg.speed);
+    return () => clearTimeout(t);
+  }, [version, table, profiles, cfg.speed]);
+
+  // Fin de main : bilan de session
+  const lastCounted = useRef(0);
+  useEffect(() => {
+    if (table.handOver && table.result && lastCounted.current !== table.handNumber) {
+      lastCounted.current = table.handNumber;
+      const net = table.result.net[HERO] ?? 0;
+      setSession((s) => ({ ...s, hands: s.hands + 1, net: s.net + net }));
+    }
+  }, [version, table]);
+
+  const heroTurn = !table.handOver && table.toAct === HERO;
+  const advice = useMemo(() => (heroTurn ? adviseFor(table, HERO) : null), [heroTurn, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const legal = heroTurn ? table.legalActions(HERO) : null;
+
+  useEffect(() => {
+    if (legal) setRaiseTo(legal.minRaiseTo);
+  }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const heroAct = (action: Action) => {
+    if (advice) {
+      const q = mistakeQuestion(table, HERO, advice, action.type);
+      if (q) {
+        addToReview(q);
+        setCoachNotes((n) => [...n, `${q.explanation} (ajouté aux révisions)`]);
+        setSession((s) => ({ ...s, mistakes: s.mistakes + 1 }));
+      }
+    }
+    table.act(action);
+    refresh();
+  };
+
+  const presets = (() => {
+    if (!legal || !legal.canRaise) return [];
+    const pot = table.pot;
+    const base = table.currentBet;
+    const mk = (label: string, frac: number) => ({
+      label,
+      amount: Math.min(legal.maxRaiseTo, Math.max(legal.minRaiseTo, Math.round(base + frac * (pot + legal.toCall)))),
+    });
+    return [mk('⅓', 1 / 3), mk('½', 1 / 2), mk('⅔', 2 / 3), mk('Pot', 1), { label: 'Tapis', amount: legal.maxRaiseTo }];
+  })();
+
+  const n = table.players.length;
+  const hero = table.players[HERO];
+  const heroBusted = hero.stack === 0 && table.handOver;
+  const others = table.players.filter((p) => !p.out && p.seat !== HERO && p.stack > 0).length;
+
+  return (
+    <div className="play">
+      <div className="play-head">
+        <a href={href('play')} className="btn btn-ghost btn-sm">
+          ← Réglages
+        </a>
+        <span>
+          Main {table.handNumber} · {session.net >= 0 ? '+' : ''}
+          {(session.net / cfg.bigBlind).toFixed(1)} bb · {session.mistakes} erreur(s) coach
+        </span>
+        <button className="btn btn-ghost btn-sm" onClick={() => setShowHistory((s) => !s)}>
+          Historique
+        </button>
+      </div>
+
+      <div className="poker-table">
+        <div className="table-center">
+          <div className="pot">Pot : {table.pot}</div>
+          <CardRow cards={table.board.map(cardToString)} fourColor={settings.fourColor} placeholders={5} />
+          <div className="street">{table.handOver ? 'Main terminée' : table.streetName()}</div>
+        </div>
+        {table.players.map((p) => {
+          const rel = (p.seat - HERO + n) % n;
+          const angle = Math.PI / 2 + (rel * 2 * Math.PI) / n;
+          const x = 50 + 40 * Math.cos(angle);
+          const y = 50 + 42 * Math.sin(angle);
+          const showCards = p.seat === HERO || (table.handOver && table.result?.showdown.some((s) => s.seat === p.seat));
+          const profile = profiles[p.seat];
+          return (
+            <div
+              key={p.seat}
+              className={`seat${p.folded ? ' folded' : ''}${table.toAct === p.seat && !table.handOver ? ' acting' : ''}${p.out ? ' out' : ''}${p.seat === HERO ? ' hero' : ''}`}
+              style={{ left: `${x}%`, top: `${y}%` }}
+            >
+              <div className="seat-cards">
+                {p.hole.length > 0 &&
+                  !p.out &&
+                  (showCards ? (
+                    <CardRow cards={p.hole.map(cardToString)} fourColor={settings.fourColor} size={p.seat === HERO ? 'md' : 'sm'} />
+                  ) : (
+                    !p.folded && (
+                      <>
+                        <CardView size="sm" />
+                        <CardView size="sm" />
+                      </>
+                    )
+                  ))}
+              </div>
+              <div className="seat-info">
+                <b>
+                  {p.name}
+                  {table.button === p.seat && <span className="dealer">D</span>}
+                </b>
+                <span>{p.out ? 'éliminé' : p.stack}</span>
+                {profile && <small>{STYLE_NAMES_FR[profile.style]}</small>}
+              </div>
+              {p.lastAction && !p.out && <div className="seat-action">{p.lastAction}</div>}
+              {p.bet > 0 && <div className="seat-bet">{p.bet}</div>}
+            </div>
+          );
+        })}
+      </div>
+
+      {table.handOver && table.result && (
+        <div className="result">
+          {table.result.showdown.length > 0 && (
+            <p>{table.result.showdown.map((s) => `${table.players[s.seat].name} : ${s.hand}`).join(' · ')}</p>
+          )}
+          {table.result.summary.map((l, i) => (
+            <p key={i}>
+              <b>{l}</b>
+            </p>
+          ))}
+          {coachNotes.map((c, i) => (
+            <p key={`c${i}`} className="coach-note">
+              Coach : {c}
+            </p>
+          ))}
+          {heroBusted ? (
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                hero.stack = startStack;
+                hero.out = false;
+                startHand();
+              }}
+            >
+              Recave ({startStack})
+            </button>
+          ) : others === 0 ? (
+            <p>
+              <b>Tu as gagné tous les jetons de la table !</b>
+            </p>
+          ) : (
+            <button className="btn btn-primary" onClick={startHand} autoFocus>
+              Main suivante
+            </button>
+          )}
+        </div>
+      )}
+
+      {heroTurn && legal && (
+        <div className="action-bar">
+          {cfg.coach && advice && (
+            <div className="coach">
+              <span>
+                Équité ≈ <b>{Math.round(advice.equity * 100)} %</b> ({advice.opponents} adv.)
+              </span>
+              {advice.toCall > 0 && (
+                <span>
+                  Requis <b>{Math.round(advice.required * 100)} %</b>
+                </span>
+              )}
+              {table.street === 'preflop' ? (
+                <span>
+                  {advice.handClass} · top {Math.max(1, Math.round(advice.topPercent * 100))} % · Sklansky{' '}
+                  {advice.sklansky <= 8 ? advice.sklansky : '-'}
+                </span>
+              ) : (
+                table.board.length < 5 && (
+                  <span title={advice.outsText}>
+                    Outs d’amélioration <b>{advice.outs}</b>
+                  </span>
+                )
+              )}
+              <em>{advice.verdict}</em>
+            </div>
+          )}
+          <div className="buttons">
+            {legal.canFold && (
+              <button className="btn btn-fold" onClick={() => heroAct({ type: 'fold' })}>
+                Fold
+              </button>
+            )}
+            {legal.canCheck ? (
+              <button className="btn btn-call" onClick={() => heroAct({ type: 'check' })}>
+                Check
+              </button>
+            ) : (
+              <button className="btn btn-call" onClick={() => heroAct({ type: 'call' })}>
+                Call {legal.toCall}
+              </button>
+            )}
+            {legal.canRaise && (
+              <button className="btn btn-raise" onClick={() => heroAct({ type: table.currentBet === 0 ? 'bet' : 'raise', amount: raiseTo })}>
+                {table.currentBet === 0 ? 'Miser' : 'Relancer à'} {raiseTo}
+              </button>
+            )}
+          </div>
+          {legal.canRaise && (
+            <div className="sizing">
+              {presets.map((p) => (
+                <button key={p.label} className="btn btn-sm btn-ghost" onClick={() => setRaiseTo(p.amount)}>
+                  {p.label}
+                </button>
+              ))}
+              <input
+                type="range"
+                min={legal.minRaiseTo}
+                max={legal.maxRaiseTo}
+                step={Math.max(1, Math.round(cfg.bigBlind / 2))}
+                value={raiseTo}
+                onChange={(e) => setRaiseTo(Number(e.target.value))}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {showHistory && (
+        <div className="history">
+          {[...table.history].reverse().slice(0, 30).map((h) => (
+            <details key={h.handNumber} open={h.handNumber === table.handNumber}>
+              <summary>
+                Main {h.handNumber}
+                {h.result ? ` · ${h.result.net[HERO] >= 0 ? '+' : ''}${h.result.net[HERO]}` : ''}
+              </summary>
+              {h.lines.map((l, i) => (
+                <div key={i}>{l}</div>
+              ))}
+            </details>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
