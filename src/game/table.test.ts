@@ -102,3 +102,48 @@ describe('table', () => {
     expect(hands).toBeGreaterThan(20);
   });
 });
+
+describe('nom des coups', () => {
+  const labels = (t: Table) => t.moves.map((m) => m.label);
+
+  it('reconnaît open, cold call, squeeze, 4-bet et c-bet', () => {
+    const t = new Table(seats([1000, 1000, 1000, 1000, 1000, 1000]), cfg, seededRng(3));
+    t.startHand(); // bouton 0, PB 1, GB 2, UTG 3
+    t.act({ type: 'raise', amount: 25 }); // UTG
+    t.act({ type: 'call' }); // HJ
+    t.act({ type: 'raise', amount: 100 }); // CO
+    t.act({ type: 'fold' }); // BTN
+    t.act({ type: 'fold' }); // PB
+    t.act({ type: 'raise', amount: 300 }); // GB
+    t.act({ type: 'fold' }); // UTG
+    t.act({ type: 'fold' }); // HJ
+    t.act({ type: 'call', speed: 'snap' }); // CO
+    expect(labels(t)).toEqual(['Open', 'Cold call', 'Squeeze', 'Fold', 'Fold', '4-bet', 'Fold', 'Fold', 'Call du 4-bet (snap)']);
+    expect(t.street).toBe('flop');
+    t.act({ type: 'bet', amount: 200 }); // GB, relanceur préflop
+    t.act({ type: 'call' }); // CO
+    expect(labels(t).slice(-2)).toEqual(['C-bet', 'Call']);
+    t.act({ type: 'bet', amount: 300 }); // turn
+    expect(labels(t).at(-1)).toBe('Double barrel');
+  });
+
+  it('reconnaît limp, iso-raise, défense, donk bet et check-raise', () => {
+    const t = new Table(seats([1000, 1000, 1000, 1000]), cfg, seededRng(4));
+    t.startHand(); // bouton 0, PB 1, GB 2, UTG 3
+    t.act({ type: 'call' }); // UTG limp
+    t.act({ type: 'raise', amount: 40 }); // bouton iso
+    t.act({ type: 'fold' }); // PB
+    t.act({ type: 'call' }); // GB défend
+    t.act({ type: 'call' }); // UTG
+    expect(labels(t)).toEqual(['Limp', 'Iso-raise', 'Fold', 'Défense (call)', 'Call']);
+    t.act({ type: 'bet', amount: 50 }); // GB mise dans le relanceur
+    expect(labels(t).at(-1)).toBe('Donk bet');
+    t.act({ type: 'fold' }); // UTG
+    t.act({ type: 'call' }); // bouton
+    // turn : GB checke, le bouton mise, GB relance
+    t.act({ type: 'check' });
+    t.act({ type: 'bet', amount: 100 });
+    t.act({ type: 'raise', amount: 300 });
+    expect(labels(t).slice(-3)).toEqual(['Check', 'Mise', 'Check-raise']);
+  });
+});

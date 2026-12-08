@@ -14,6 +14,17 @@ export interface Action {
   type: ActionType;
   /** Pour bet/raise : montant total misé sur ce tour après l'action ("raise to"). */
   amount?: number;
+  /** Vitesse de décision : sert à repérer un snap call ou un tank. */
+  speed?: 'snap' | 'tank';
+}
+
+/** Un coup joué, nommé avec le vocabulaire du poker (les ids renvoient au lexique). */
+export interface Move {
+  seat: number;
+  street: Street;
+  label: string;
+  terms: string[];
+  amount?: number;
 }
 
 export interface SeatConfig {
@@ -96,6 +107,21 @@ export class Table {
   handNumber = 0;
   handOver = true;
   result: HandResult | null = null;
+  /** Coups de la main en cours, dans l'ordre. */
+  moves: Move[] = [];
+  private sbSeat = -1;
+  private bbSeat = -1;
+  /** Nombre de mises/relances sur le tour (préflop : la grosse blinde compte pour 1). */
+  private streetRaises = 0;
+  private callsSinceRaise = 0;
+  private limpers = 0;
+  private preflopAggressor = -1;
+  private streetAggressor = -1;
+  /** Dernier agresseur de la rue précédente (-1 si tout le monde a checké). */
+  private prevAggressor = -1;
+  private checkedThisStreet = new Set<number>();
+  /** Nombre de rues consécutives où ce joueur a été l'agresseur. */
+  private aggStreak: Record<number, number> = {};
   history: HandHistoryEntry[] = [];
   private rng: Rng;
   private pendingBoard: Card[] = [];
@@ -174,6 +200,17 @@ export class Table {
     const headsUp = alive.length === 2;
     const sbSeat = headsUp ? this.button : this.nextSeat(this.button, (p) => !p.out);
     const bbSeat = this.nextSeat(sbSeat, (p) => !p.out);
+    this.sbSeat = sbSeat;
+    this.bbSeat = bbSeat;
+    this.moves = [];
+    this.streetRaises = 1;
+    this.callsSinceRaise = 0;
+    this.limpers = 0;
+    this.preflopAggressor = -1;
+    this.streetAggressor = -1;
+    this.prevAggressor = -1;
+    this.checkedThisStreet = new Set();
+    this.aggStreak = {};
 
     // Cartes
     const forcedCards = [...Object.values(forced.holes ?? {}).flat(), ...(forced.board ?? [])];
@@ -243,37 +280,33 @@ export class Table {
     if (type === 'call' && legal.toCall === 0) type = 'check';
     if (type === 'fold' && legal.canCheck) type = 'check';
 
+    const before = { currentBet: this.currentBet, pot: this.pot, toCall: legal.toCall, lastRaiseSize: this.lastRaiseSize };
+    let amount: number | undefined;
+
     switch (type) {
       case 'fold':
         p.folded = true;
-        p.lastAction = 'Fold';
-        this.log(`${p.name} se couche`);
         break;
       case 'check':
-        p.lastAction = 'Check';
-        this.log(`${p.name} checke`);
         break;
       case 'call': {
-        const a = legal.toCall;
-        this.commit(p, a);
-        p.lastAction = `Call ${p.bet}`;
-        this.log(`${p.name} paie ${a}${p.allIn ? ' (tapis)' : ''}`);
+        this.commit(p, legal.toCall);
+        amount = p.bet;
         break;
       }
       case 'bet':
       case 'raise': {
         if (!legal.canRaise) {
           // Relance non autorisée : on la convertit en call
-          this.act({ type: legal.toCall > 0 ? 'call' : 'check' });
+          this.act({ type: legal.toCall > 0 ? 'call' : 'check', speed: action.speed });
           return;
         }
         const target = Math.max(legal.minRaiseTo, Math.min(action.amount ?? legal.minRaiseTo, legal.maxRaiseTo));
         const raiseSize = target - this.currentBet;
         const full = raiseSize >= Math.max(this.lastRaiseSize, this.config.bigBlind);
         this.commit(p, target - p.bet);
-        const verb = this.currentBet === 0 ? 'mise' : 'relance à';
-        this.log(`${p.name} ${verb} ${target}${p.allIn ? ' (tapis)' : ''}`);
-        p.lastAction = `${this.currentBet === 0 ? 'Mise' : 'Relance'} ${target}`;
+        amount = target;
+        type = before.currentBet === 0 ? 'bet' : 'raise';
         if (full) this.lastRaiseSize = raiseSize;
         this.currentBet = target;
         for (const o of this.players) {
@@ -285,6 +318,11 @@ export class Table {
         break;
       }
     }
+
+    const move = this.classify(p, type, amount, before, action.speed);
+    this.moves.push(move);
+    p.lastAction = move.label + (amount ? ` ${amount}` : '');
+    this.log(`${p.name} : ${move.label}${amount ? ` ${amount}` : ''}${p.allIn && type !== 'fold' ? ' (tapis)' : ''}`);
     p.hasActed = true;
     this.advance();
   }
@@ -329,6 +367,14 @@ export class Table {
     }
     this.currentBet = 0;
     this.lastRaiseSize = this.config.bigBlind;
+    if (this.street === 'preflop') this.preflopAggressor = this.streetAggressor;
+    if (this.streetAggressor < 0) this.aggStreak = {};
+    else for (const k of Object.keys(this.aggStreak)) if (Number(k) !== this.streetAggressor) delete this.aggStreak[Number(k)];
+    this.prevAggressor = this.streetAggressor;
+    this.streetAggressor = -1;
+    this.streetRaises = 0;
+    this.callsSinceRaise = 0;
+    this.checkedThisStreet = new Set();
 
     const next: Record<Street, Street> = { preflop: 'flop', flop: 'turn', turn: 'river', river: 'showdown', showdown: 'showdown' };
     this.street = next[this.street];
@@ -348,6 +394,105 @@ export class Table {
     }
     for (const p of this.players) if (!p.folded) p.lastAction = undefined;
     this.toAct = this.nextSeat(this.button, (p) => this.canAct(p));
+  }
+
+  /** Distance au bouton dans l'ordre de parole postflop (0 = premier après le bouton). */
+  private order(seat: number): number {
+    const n = this.players.length;
+    return (seat - this.button - 1 + 2 * n) % n;
+  }
+
+  /** Nomme le coup qui vient d'être joué (open, 3-bet, squeeze, c-bet, check-raise...). */
+  private classify(
+    p: Player,
+    type: ActionType,
+    amount: number | undefined,
+    before: { currentBet: number; pot: number; toCall: number; lastRaiseSize: number },
+    speed?: 'snap' | 'tank',
+  ): Move {
+    const seat = p.seat;
+    const street = this.street;
+    const terms: string[] = [];
+    let label = '';
+    const checkedBefore = this.checkedThisStreet.has(seat);
+
+    if (type === 'fold') {
+      label = checkedBefore ? 'Check-fold' : 'Fold';
+      if (checkedBefore) terms.push('checkfold');
+    } else if (type === 'check') {
+      this.checkedThisStreet.add(seat);
+      label = 'Check';
+    } else if (type === 'call') {
+      if (street === 'preflop') {
+        if (this.streetRaises <= 1) {
+          if (seat === this.sbSeat && this.limpers === 0) [label, terms[0]] = ['Complète', 'complete'];
+          else if (this.limpers > 0) [label, terms[0]] = ['Over-limp', 'overlimp'];
+          else [label, terms[0]] = ['Limp', 'limp'];
+          this.limpers++;
+        } else if (this.streetRaises === 2) {
+          if (seat === this.sbSeat || seat === this.bbSeat) [label, terms[0]] = ['Défense (call)', 'blinddefense'];
+          else if (before.toCall === before.currentBet) [label, terms[0]] = ['Cold call', 'coldcall'];
+          else [label, terms[0]] = ['Call', 'callraise'];
+        } else [label, terms[0]] = [`Call du ${this.streetRaises}-bet`, 'callraise'];
+      } else if (checkedBefore) [label, terms[0]] = ['Check-call', 'checkcall'];
+      else label = 'Call';
+      if (speed === 'snap') {
+        label = label === 'Call' ? 'Snap call' : `${label} (snap)`;
+        terms.unshift('snapcall');
+      } else if (speed === 'tank') {
+        label = `${label} (après tank)`;
+        terms.push('tank');
+      }
+      this.callsSinceRaise++;
+    } else {
+      // bet ou raise
+      this.streetRaises++;
+      const n = this.streetRaises;
+      if (street === 'preflop') {
+        const nPlayers = this.activePlayers().length;
+        const late = seat === this.button || seat === this.sbSeat || (nPlayers >= 4 && this.order(seat) === this.order(this.button) - 1);
+        if (n === 2) {
+          if (this.limpers > 0) [label, terms[0]] = ['Iso-raise', 'isoraise'];
+          else if (late) [label, terms[0]] = ['Open (steal)', 'steal'];
+          else [label, terms[0]] = ['Open', 'open'];
+        } else if (n === 3) {
+          if (this.callsSinceRaise > 0) [label, terms[0]] = ['Squeeze', 'squeeze'];
+          else [label, terms[0]] = ['3-bet', '3bet'];
+        } else if (n === 4) [label, terms[0]] = ['4-bet', '4bet'];
+        else [label, terms[0]] = [`${n}-bet`, '5bet'];
+      } else if (type === 'bet') {
+        const pfa = this.preflopAggressor;
+        const streak = this.aggStreak[seat] ?? 0;
+        if (street === 'flop' && seat === pfa) [label, terms[0]] = ['C-bet', 'cbet'];
+        else if (seat === this.prevAggressor && streak >= 2 && street === 'river') [label, terms[0]] = ['Triple barrel', 'barrel3'];
+        else if (seat === this.prevAggressor) [label, terms[0]] = ['Double barrel', 'barrel2'];
+        else if (street !== 'flop' && seat === pfa && this.prevAggressor < 0) [label, terms[0]] = ['Delayed c-bet', 'delayedcbet'];
+        else if (this.prevAggressor >= 0 && !this.players[this.prevAggressor].folded && this.order(this.prevAggressor) > this.order(seat))
+          [label, terms[0]] = ['Donk bet', 'donk'];
+        else if (street !== 'flop' && this.prevAggressor < 0) {
+          const inPosition = !this.inHand().some((o) => o.seat !== seat && this.order(o.seat) > this.order(seat));
+          [label, terms[0]] = inPosition ? ['Stab', 'stab'] : ['Probe bet', 'probe'];
+        } else [label, terms[0]] = ['Mise', 'bet'];
+        if (amount && amount > before.pot) {
+          label += ' (overbet)';
+          terms.push('overbet');
+        }
+      } else if (checkedBefore) [label, terms[0]] = ['Check-raise', 'checkraise'];
+      else if (n === 2) [label, terms[0]] = ['Relance', 'raise'];
+      else [label, terms[0]] = [`${n}-bet`, n === 3 ? '3bet' : '4bet'];
+      if (type === 'raise' && amount && !p.allIn && amount - before.currentBet === Math.max(before.lastRaiseSize, this.config.bigBlind)) {
+        label += ' (min-raise)';
+        terms.push('minraise');
+      }
+      this.callsSinceRaise = 0;
+      if (this.streetAggressor !== seat) this.aggStreak[seat] = (this.aggStreak[seat] ?? 0) + 1;
+      this.streetAggressor = seat;
+    }
+    if (p.allIn && type !== 'fold' && type !== 'check') {
+      label = type === 'call' ? `${label} (tapis)` : `Tapis : ${label}`;
+      terms.push('shove');
+    }
+    return { seat, street, label, terms, amount };
   }
 
   streetName(): string {

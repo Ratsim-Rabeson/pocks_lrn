@@ -3,6 +3,7 @@ import { callFoldDrill, combosDrill, evDrill, outsDrill, potOddsDrill, preflopEq
 import { openRangeDrill, sklanskyDrill } from './memory';
 import { showdownDrill } from './reading';
 import { mRatioDrill } from './tournament';
+import { vocabDrill } from './vocab';
 
 /** Pour ajouter un exercice : créer un objet Drill et l'ajouter ici. */
 export const DRILLS: Drill[] = [
@@ -17,11 +18,13 @@ export const DRILLS: Drill[] = [
   openRangeDrill,
   showdownDrill,
   mRatioDrill,
+  vocabDrill,
 ];
 
 export const DRILL_BY_ID: Record<string, Drill> = Object.fromEntries(DRILLS.map((d) => [d.id, d]));
 
 export const MODULE_NAMES: Record<number, string> = {
+  0: 'Vocabulaire',
   1: 'Module 1 : calcul mental',
   2: 'Module 2 : mémoire',
   3: 'Module 3 : décisions et lecture',

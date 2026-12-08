@@ -791,3 +791,122 @@ h3 {
   padding-left: 12px;
   color: var(--muted);
 }
+
+/* ---------- lexique ---------- */
+.search {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 1rem;
+}
+.cat-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.cat-filter button {
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.cat-filter button.active {
+  background: var(--gold);
+  color: #1d1606;
+  border-color: var(--gold);
+}
+.terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.term {
+  background: var(--panel-2);
+  border-radius: var(--radius);
+  padding: 12px;
+  border: 1px solid transparent;
+}
+.term.focus {
+  border-color: var(--gold);
+}
+.term p {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.term-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.term-head strong {
+  color: var(--gold);
+}
+.example {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+.aka {
+  color: var(--muted);
+}
+.lvl {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.lvl-1 {
+  color: var(--good);
+}
+.lvl-2 {
+  color: var(--accent);
+}
+.lvl-3 {
+  color: var(--bad);
+}
+
+/* ---------- coups en partie ---------- */
+.move-feed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.move-chip {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.move-chip b {
+  color: var(--gold);
+}
+.move-chip.active {
+  border-color: var(--gold);
+}
+.move-explain {
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin: 6px 0;
+}
+.move-explain a {
+  color: var(--gold);
+}
+.options-4 .option {
+  font-size: 1rem;
+}

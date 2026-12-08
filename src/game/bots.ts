@@ -86,7 +86,7 @@ export function decide(table: Table, seat: number, profile: BotProfile, rng: Rng
     if (legal.canCheck) return { type: 'check' };
     // Ne pas payer un tapis énorme avec une main moyenne
     if (legal.toCall > p.stack * 0.5 && !premium && strength > threshold * 0.5) return { type: 'fold' };
-    return { type: 'call' };
+    return { type: 'call', speed: premium && facingRaise ? 'snap' : undefined };
   }
 
   // Postflop : équité estimée contre des mains aléatoires, corrigée selon le nombre d'adversaires.
@@ -111,7 +111,11 @@ export function decide(table: Table, seat: number, profile: BotProfile, rng: Rng
     const target = table.currentBet * 2.5 + pot * 0.3;
     return { type: 'raise', amount: Math.min(legal.maxRaiseTo, Math.max(legal.minRaiseTo, roundTo(target, bb))) };
   }
-  if (eq + params.stickiness >= threshold) return { type: 'call' };
+  if (eq + params.stickiness >= threshold) {
+    // Main très forte : le bot paie sans réfléchir (snap call) ; décision limite : il "tanke".
+    const speed = eq > 0.8 ? 'snap' : Math.abs(eq - threshold) < 0.03 && rng() < 0.5 ? 'tank' : undefined;
+    return { type: 'call', speed };
+  }
   // Bluff-relance occasionnel des joueurs agressifs
   if (legal.canRaise && rng() < params.bluff * 0.25 && table.street !== 'river') {
     return { type: 'raise', amount: Math.min(legal.maxRaiseTo, Math.max(legal.minRaiseTo, roundTo(table.currentBet * 3, bb))) };

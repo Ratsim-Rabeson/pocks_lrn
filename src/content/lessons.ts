@@ -12,6 +12,17 @@ export interface Lesson {
 }
 
 export const LESSONS: Record<string, Lesson> = {
+  vocab: {
+    id: 'vocab',
+    title: 'Parler poker',
+    points: [
+      'Préflop, la grosse blinde compte comme la 1re mise : l’ouverture est la 2e, la sur-relance le 3-bet, puis 4-bet, 5-bet.',
+      'Squeeze : 3-bet après une ouverture ET au moins un call. C-bet : le relanceur préflop mise au flop.',
+      'Check-raise : checker puis relancer. Donk bet : miser dans le dernier relanceur, hors de position.',
+      'Le lexique complet (onglet Lexique) donne chaque mot avec un exemple. En partie, chaque coup est nommé et expliqué.',
+    ],
+    source: 'Vocabulaire courant des tables live et en ligne, des années Brunson aux vidéos GTO actuelles.',
+  },
   outs: {
     id: 'outs',
     title: 'Compter ses outs',

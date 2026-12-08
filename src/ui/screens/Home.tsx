@@ -8,7 +8,7 @@ import type { Settings } from '../settings';
 export function Home({ settings, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
   const due = dueItems().length;
   const stats = loadStats();
-  const modules = [...new Set(DRILLS.map((d) => d.module))];
+  const modules = [...new Set(DRILLS.map((d) => d.module))].sort((a, b) => (a || 99) - (b || 99));
 
   return (
     <div className="home">
@@ -54,6 +54,13 @@ export function Home({ settings, update }: { settings: Settings; update: (p: Par
                 </a>
               );
             })}
+            {m === 0 && (
+              <a className="drill-tile" href={href('vocab')}>
+                <strong>Lexique</strong>
+                <span className="drill-short">Tous les mots de la table expliqués, avec exemples : limp, squeeze, float, ICM…</span>
+                <span className="drill-meta">à lire</span>
+              </a>
+            )}
           </div>
         </section>
       ))}

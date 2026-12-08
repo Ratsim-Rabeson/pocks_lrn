@@ -5,6 +5,7 @@ import { adviseFor, mistakeQuestion } from '../../game/coach';
 import { loadPlayConfig } from '../../game/playConfig';
 import { Table, type Action } from '../../game/table';
 import { addToReview } from '../../training/srs';
+import { TERM_BY_ID } from '../../content/glossary';
 import { CardRow, CardView } from '../components/CardView';
 import { href } from '../router';
 import type { Settings } from '../settings';
@@ -85,7 +86,18 @@ export function PlayTable({ settings }: { settings: Settings }) {
     if (legal) setRaiseTo(legal.minRaiseTo);
   }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Chrono de décision de hero : un call en moins de 1,5 s est un snap call, plus de 12 s un tank.
+  const heroTurnStart = useRef(0);
+  useEffect(() => {
+    if (heroTurn) heroTurnStart.current = Date.now();
+  }, [heroTurn, version]);
+  const [selectedMove, setSelectedMove] = useState<number | null>(null);
+  useEffect(() => setSelectedMove(null), [table.moves.length]);
+
   const heroAct = (action: Action) => {
+    const ms = Date.now() - heroTurnStart.current;
+    const facingRealBet = table.street !== 'preflop' || table.currentBet > table.config.bigBlind;
+    if (action.type === 'call' && facingRealBet) action = { ...action, speed: ms < 1500 ? 'snap' : ms > 12000 ? 'tank' : undefined };
     if (advice) {
       const q = mistakeQuestion(table, HERO, advice, action.type);
       if (q) {
@@ -176,6 +188,37 @@ export function PlayTable({ settings }: { settings: Settings }) {
           );
         })}
       </div>
+
+      {(() => {
+        const named = table.moves.map((m, i) => ({ m, i })).filter(({ m }) => m.terms.length > 0);
+        if (named.length === 0) return null;
+        const shown = named.slice(-6);
+        const sel = selectedMove ?? named[named.length - 1].i;
+        const move = table.moves[sel];
+        const term = move && TERM_BY_ID[move.terms[0]];
+        return (
+          <>
+            <div className="move-feed" aria-label="Coups de la main">
+              {shown.map(({ m, i }) => (
+                <button key={i} className={`move-chip${i === sel ? ' active' : ''}`} onClick={() => setSelectedMove(i)}>
+                  {table.players[m.seat].name} : <b>{m.label}</b>
+                </button>
+              ))}
+            </div>
+            {term && (
+              <div className="move-explain">
+                <b>
+                  {table.players[move.seat].name} : {move.label}
+                  {move.amount ? ` ${move.amount}` : ''}.
+                </b>{' '}
+                {term.term} : {term.definition}{' '}
+                {move.terms.slice(1).map((id) => TERM_BY_ID[id] && <span key={id}>{TERM_BY_ID[id].term} : {TERM_BY_ID[id].definition} </span>)}
+                <a href={href('vocab', term.id)}>Lexique →</a>
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       {table.handOver && table.result && (
         <div className="result">

@@ -8,6 +8,7 @@ import { LessonsScreen } from './screens/LessonsScreen';
 import { PlaySetup } from './screens/PlaySetup';
 import { PlayTable } from './screens/PlayTable';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { VocabScreen } from './screens/VocabScreen';
 
 export function App() {
   const route = useRoute();
@@ -31,6 +32,9 @@ export function App() {
     case 'play':
       screen = route[1] === 'table' ? <PlayTable settings={settings} /> : <PlaySetup />;
       break;
+    case 'vocab':
+      screen = <VocabScreen focus={route[1]} />;
+      break;
     case 'settings':
       screen = <SettingsScreen settings={settings} update={updateSettings} />;
       break;
@@ -49,6 +53,7 @@ export function App() {
           <a href={href('play')}>Jouer</a>
           <a href={href('stats')}>Stats</a>
           <a href={href('lessons')}>Fiches</a>
+          <a href={href('vocab')}>Lexique</a>
           <a href={href('settings')} aria-label="Réglages">⚙</a>
         </nav>
       </header>
