@@ -135,6 +135,8 @@ export function describeScore(score: number): string {
 
 const PLURAL_FR = ['deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'valets', 'dames', 'rois', 'as'];
 const SINGULAR_FR = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'valet', 'dame', 'roi', 'as'];
+/** « de » élidé devant « as » : « paire d'as ». */
+const of = (r: number) => (r === 12 ? `d’${PLURAL_FR[r]}` : `de ${PLURAL_FR[r]}`);
 
 /** Description lisible d'un score : "Paire de rois", "Couleur hauteur as", "Full aux dames par les 5"... */
 export function describeHand(score: number): string {
@@ -143,11 +145,11 @@ export function describeHand(score: number): string {
     case Category.HighCard:
       return `Hauteur ${SINGULAR_FR[k(0)]}`;
     case Category.Pair:
-      return `Paire de ${PLURAL_FR[k(0)]}`;
+      return `Paire ${of(k(0))}`;
     case Category.TwoPair:
       return `Double paire ${PLURAL_FR[k(0)]} et ${PLURAL_FR[k(1)]}`;
     case Category.Trips:
-      return `Brelan de ${PLURAL_FR[k(0)]}`;
+      return `Brelan ${of(k(0))}`;
     case Category.Straight:
       return `Quinte hauteur ${SINGULAR_FR[k(0)]}`;
     case Category.Flush:
@@ -155,8 +157,19 @@ export function describeHand(score: number): string {
     case Category.FullHouse:
       return `Full aux ${PLURAL_FR[k(0)]} par les ${PLURAL_FR[k(1)]}`;
     case Category.Quads:
-      return `Carré de ${PLURAL_FR[k(0)]}`;
+      return `Carré ${of(k(0))}`;
     case Category.StraightFlush:
       return k(0) === 12 ? 'Quinte flush royale' : `Quinte flush hauteur ${SINGULAR_FR[k(0)]}`;
   }
+}
+
+const ARTICLES_FR = {
+  un: ['une', 'une', 'une', 'un', 'une', 'une', 'un', 'un', 'une'],
+  son: ['sa', 'sa', 'sa', 'son', 'sa', 'sa', 'son', 'son', 'sa'],
+};
+
+/** describeHand précédé d'un article : « une paire d’as » (un), « son brelan de dix » (son). */
+export function describeHandWith(score: number, article: keyof typeof ARTICLES_FR): string {
+  const d = describeHand(score);
+  return `${ARTICLES_FR[article][categoryOf(score)]} ${d.charAt(0).toLowerCase()}${d.slice(1)}`;
 }

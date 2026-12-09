@@ -1,8 +1,8 @@
 import { Card, Rng, cardToString, drawRandom, pick, randInt } from '../../engine/cards';
-import { Category, categoryOf, describeHand, evaluate } from '../../engine/evaluator';
+import { Category, categoryOf, describeHand, describeHandWith, evaluate } from '../../engine/evaluator';
 import { equity, equityExact } from '../../engine/equity';
 import { ALL_CLASSES, classOf, comboCount, combosOf, isPair, isSuited } from '../../engine/hands';
-import { callEV, describeOuts, hitProbability, outsAgainst, requiredEquity, rule24 } from '../../engine/odds';
+import { callEV, hitProbability, outsAgainst, outsBreakdown, requiredEquity, rule24, tiesAgainst } from '../../engine/odds';
 import { numericOptions, pct } from '../options';
 import { calc } from '../explain';
 import {
@@ -103,7 +103,8 @@ export const outsDrill: Drill = {
       options,
       answer,
       explanation:
-        `${n} outs : ${describeOuts(sc.outs)}. ` +
+        `${n} outs, les cartes qui te font passer devant ${describeHandWith(vScore, 'son')} : ` +
+        `${outsBreakdown(sc.hero, sc.villain, sc.board, sc.outs)}. ` +
         `Règle du ${cardsToCome === 2 ? '4' : '2'} : environ ${calc(`${rule24(n, cardsToCome)} %`, howRule24(n, cardsToCome))} ` +
         `(exact : ${calc(pct(100 * hitProbability(n, 52 - 4 - sc.board.length, cardsToCome)), howHit(n, sc.board.length, true, cardsToCome))}` +
         `${cardsToCome === 2 ? ' sur deux cartes, si tu vois la river' : ''}).`,
@@ -229,6 +230,25 @@ export const callFoldDrill: Drill = {
     }
     const call = eq >= req;
     const ev = callEV(eq, pot, bet);
+    const n = sc.outs.length;
+    const vHand = describeHandWith(evaluate([...sc.villain, ...sc.board]), 'son');
+    const breakdown = outsBreakdown(sc.hero, sc.villain, sc.board, sc.outs);
+    const eqValue = `${(eq * 100).toFixed(1)} %`;
+    let equityText: string;
+    if (street === 'turn') {
+      // Au turn, l'équité se lit sur les outs : (outs + égalités × ½) / rivers possibles.
+      const ties = tiesAgainst(sc.hero, sc.villain, sc.board).length;
+      const unseen = 52 - 4 - sc.board.length;
+      const formula = ties ? `(${n} + ${ties} × ½) / ${unseen}` : `${n} / ${unseen}`;
+      equityText =
+        `Il mène avec ${vHand}. Tes ${n} outs : ${breakdown}. ` +
+        `Sur les ${unseen} rivers possibles, équité ${formula} = ${calc(eqValue, howEquityExact(sc.board.length, n, ties))}. `;
+    } else {
+      equityText =
+        `Il mène avec ${vHand}. Tes ${n} outs à la prochaine carte : ${breakdown}. ` +
+        `Règle du 4 : environ ${calc(`${rule24(n, 2, true)} %`, howRule24(n, 2, true))}, ` +
+        `équité exacte ${calc(eqValue, howEquityExact(sc.board.length, n))}. `;
+    }
     return {
       drillId: 'callfold',
       key: `callfold:${sc.outs.length}:${street}`,
@@ -252,7 +272,7 @@ export const callFoldDrill: Drill = {
       ],
       answer: call ? 'call' : 'fold',
       explanation:
-        `${sc.outs.length} outs (${describeOuts(sc.outs)}), équité ${calc(pct(eq * 100), howEquityExact(sc.board.length))}. ` +
+        equityText +
         `Il faut ${calc(pct(req * 100), howRequired(bet, pot + 2 * bet))} (${bet} / ${pot + 2 * bet}). ` +
         `EV du call : ${calc(`${ev >= 0 ? '+' : ''}${Math.round(ev)}`, howEV(eq, pot + 2 * bet, bet))} → ${call ? 'call rentable' : 'fold'}.`,
     };

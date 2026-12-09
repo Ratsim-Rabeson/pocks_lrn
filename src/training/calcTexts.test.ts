@@ -39,9 +39,15 @@ describe('textes des tooltips de calcul', () => {
   });
 
   it('équités', () => {
-    expect(howEquityExact(3)).toContain('990 combinaisons turn + river');
-    expect(howEquityExact(4)).toContain('44 rivers');
-    expect(howEquitySimulated(0.5, 20000)).toContain('20 000 boards');
+    expect(howEquityExact(3, 9)).toContain('52 − 2 (tes cartes) − 2 (les siennes) − 3 (board) = 45');
+    expect(howEquityExact(3, 9)).toContain('45 × 44 / 2 = 990 combinaisons turn + river');
+    const turn = howEquityExact(4, 9);
+    expect(turn).toContain('− 4 (board) = 44. Ce sont les 44 rivers possibles');
+    expect(turn).toContain('les 35 autres rivers le laissent devant : 9 / 44 = 20.5 %');
+    expect(howEquityExact(4, 6, 2)).toContain('(6 + 2 × ½) / 44 = 15.9 %');
+    expect(howEquityExact(4, 6, 1)).toContain('1 river donne l’égalité');
+    expect(howEquitySimulated(0.5, 20000)).toContain('= 48, dont 5 vont sortir : 1 712 304 boards possibles');
+    expect(howEquitySimulated(0.5, 20000)).toContain('20 000 de ces boards');
     expect(howEquitySimulated(0.5, 20000)).toContain('± 0.7 point');
     expect(howEquityVsRange(42, 4)).toContain('42 combos, toutes les rivers');
     expect(howEquityCoach(0.5, 2000, 'AKo', 2, [])).toContain('contre 2 mains aléatoires');
@@ -60,7 +66,8 @@ describe('textes des tooltips de calcul', () => {
       howRequired(40, 180),
       howOdds(40, 180),
       howEV(0.4, 300, 100),
-      howEquityExact(3),
+      howEquityExact(3, 9),
+      howEquityExact(4, 6, 2),
       howEquitySimulated(0.5, 20000),
       howEquityVsRange(42, 5),
       howEquityCoach(0.5, 2000, 'AKo', 1, [{ name: 'Alex', percent: 0.18 }]),

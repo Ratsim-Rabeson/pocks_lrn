@@ -183,7 +183,11 @@ const CALCS: Record<string, TermCalc> = {
   },
   equity: {
     formula: 'Équité = (donnes gagnées + égalités partagées) / donnes possibles. On la compte exactement quand il reste peu de cartes, sinon on la simule.',
-    example: 'Au turn, 5♥4♥ sur K♥9♥2♣7♠ contre K♣Q♦ : 9 rivers sur 44 te font gagner → 9 / 44 = 20.5 %. Préflop, AK contre QQ : environ 43 %.',
+    example:
+      'Au turn, 5♥4♥ sur K♥9♥2♣7♠ contre K♣Q♦. On voit 8 cartes (tes 2, ses 2, les 4 du board) : il en reste 52 − 8 = 44, ce sont les 44 rivers possibles. ' +
+      'Il mène avec sa paire de rois ; seule une couleur te fait passer devant : 13 cœurs − 4 déjà visibles (5♥, 4♥, K♥, 9♥) = 9 rivers gagnantes. ' +
+      'Les 35 autres le laissent devant (un 5 ou un 4 ne te donne qu’une petite paire). Équité : 9 / 44 = 20.5 %. ' +
+      'Préflop, AK contre QQ : environ 43 %, obtenu par simulation car il reste cinq cartes à venir.',
   },
   foldequity: {
     formula: 'EV d’une mise = % de fold × pot + % de call × (EV quand il paie). Un bluff pur est rentable s’il jette plus de mise / (pot + mise).',

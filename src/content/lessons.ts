@@ -59,6 +59,7 @@ export const LESSONS: Record<string, Lesson> = {
     title: 'Call ou fold : équité contre prix',
     points: [
       'Compte tes outs, convertis en % (règle du 2 et du 4), compare au % requis par les pot odds.',
+      'Au turn, le calcul exact se fait de tête : outs / cartes inconnues. Ses cartes étant visibles, on en voit 8 (tes 2, ses 2, les 4 du board) : il en reste 52 − 8 = 44. Tirage couleur : 9 outs → 9 / 44 = 20,5 %.',
       'Équité > requis : le call est rentable à long terme (EV positive), même si tu perds souvent.',
       'Cotes implicites : si tu peux gagner plus aux rues suivantes, tu peux payer un peu plus cher ; cotes inverses dans le cas contraire.',
     ],

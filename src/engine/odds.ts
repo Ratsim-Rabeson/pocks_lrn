@@ -1,5 +1,5 @@
-import { Card, cardLabel, deckWithout, rankOf } from './cards';
-import { Category, categoryOf, evaluate } from './evaluator';
+import { Card, SUIT_SYMBOLS, cardLabel, deckWithout, rankOf, suitOf } from './cards';
+import { Category, categoryOf, describeHandWith, evaluate } from './evaluator';
 
 export function choose(n: number, k: number): number {
   if (k < 0 || k > n) return 0;
@@ -63,6 +63,58 @@ export function outsAgainst(hero: readonly Card[], villain: readonly Card[], boa
     const b = [...board, c];
     return evaluate([...hero, ...b]) > evaluate([...villain, ...b]);
   });
+}
+
+/** Cartes qui, à la prochaine carte, donnent une égalité exacte entre hero et l'adversaire. */
+export function tiesAgainst(hero: readonly Card[], villain: readonly Card[], board: readonly Card[]): Card[] {
+  const unseen = deckWithout([...hero, ...villain, ...board]);
+  return unseen.filter((c) => {
+    const b = [...board, c];
+    return evaluate([...hero, ...b]) === evaluate([...villain, ...b]);
+  });
+}
+
+/** Libellé d'un groupe d'outs quand on groupe par catégorie plutôt que par main exacte. */
+const GROUP_LABEL_FR: Partial<Record<Category, string>> = {
+  [Category.Straight]: 'la quinte',
+  [Category.Flush]: 'la couleur',
+  [Category.StraightFlush]: 'la quinte flush',
+};
+
+/**
+ * Détail des outs, groupés par main obtenue :
+ * « 9 pour la couleur (13 ♥ − 4 déjà visibles) : A♥ Q♥ … ; 3 pour une paire d'as : A♠ A♦ A♣ ».
+ * Quintes et couleurs sont groupées par catégorie, les autres mains par main exacte.
+ */
+export function outsBreakdown(
+  hero: readonly Card[],
+  villain: readonly Card[],
+  board: readonly Card[],
+  outs: readonly Card[],
+): string {
+  const sorted = [...outs].sort((a, b) => rankOf(b) - rankOf(a) || a - b);
+  const groups = new Map<string, { cat: Category; label: string; cards: Card[] }>();
+  for (const c of sorted) {
+    const score = evaluate([...hero, ...board, c]);
+    const cat = categoryOf(score);
+    const label = GROUP_LABEL_FR[cat] ?? describeHandWith(score, 'un');
+    const g = groups.get(label) ?? { cat, label, cards: [] };
+    g.cards.push(c);
+    groups.set(label, g);
+  }
+  const visible = [...hero, ...villain, ...board];
+  return [...groups.values()]
+    .sort((a, b) => b.cat - a.cat)
+    .map((g) => {
+      let detail = '';
+      const suit = suitOf(g.cards[0]);
+      if (g.cat === Category.Flush && g.cards.every((c) => suitOf(c) === suit)) {
+        const seen = visible.filter((c) => suitOf(c) === suit).length;
+        if (13 - seen === g.cards.length) detail = ` (13 ${SUIT_SYMBOLS[suit]} − ${seen} déjà visibles)`;
+      }
+      return `${g.cards.length} pour ${g.label}${detail} : ${g.cards.map(cardLabel).join(' ')}`;
+    })
+    .join(' ; ');
 }
 
 /**

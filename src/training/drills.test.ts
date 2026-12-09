@@ -51,6 +51,29 @@ describe('valeurs annotées des corrections', () => {
   }
 });
 
+describe('corrections des exercices d’équité', () => {
+  it('call ou fold au turn : outs détaillés et équité = outs / 44', () => {
+    const rng = seededRng(5);
+    for (let i = 0; i < 10; i++) {
+      const plain = stripCalcs(DRILL_BY_ID.callfold.generate('debutant', rng).explanation);
+      expect(plain).toMatch(/^Il mène avec (sa|son) .+\. Tes \d+ outs : \d+ pour /);
+      expect(plain).toMatch(/Sur les 44 rivers possibles, équité (\d+|\(\d+ \+ \d+ × ½\)) \/ 44 = \d+\.\d %/);
+      const values = parseCalcs(DRILL_BY_ID.callfold.generate('debutant', seededRng(i)).explanation).filter((s) => 'value' in s);
+      expect(values.some((v) => 'how' in v && v.how.includes('= 44. Ce sont les 44 rivers possibles'))).toBe(true);
+    }
+  });
+
+  it('call ou fold au flop : règle du 4 et équité exacte', () => {
+    const plain = stripCalcs(DRILL_BY_ID.callfold.generate('avance', seededRng(3)).explanation);
+    expect(plain).toMatch(/Tes \d+ outs à la prochaine carte : .+ Règle du 4 : environ \d+ %, équité exacte \d+\.\d %/);
+  });
+
+  it('compter les outs : cartes groupées par main obtenue', () => {
+    const plain = stripCalcs(DRILL_BY_ID.outs.generate('debutant', seededRng(9)).explanation);
+    expect(plain).toMatch(/^\d+ outs, les cartes qui te font passer devant (sa|son) .+ : \d+ pour (la|une|un) /);
+  });
+});
+
 describe('répétition espacée', () => {
   it('fait monter puis sortir une question', () => {
     const q = DRILLS[1].generate('debutant', seededRng(3));

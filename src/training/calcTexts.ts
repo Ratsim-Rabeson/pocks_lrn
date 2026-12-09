@@ -1,4 +1,4 @@
-import { hitProbability, rule24 } from '../engine/odds';
+import { choose, hitProbability, rule24 } from '../engine/odds';
 
 /**
  * Textes des tooltips de calcul (la formule avec les vrais chiffres, puis le sens),
@@ -58,11 +58,31 @@ export function howEV(equity: number, finalPot: number, toCall: number): string 
   );
 }
 
-/** Équité exacte entre deux mains connues, board de 3 ou 4 cartes. */
-export function howEquityExact(boardLen: number): string {
+/** Cartes encore inconnues quand les deux mains sont visibles. */
+function unseenKnown(boardLen: number): string {
+  return `Cartes inconnues : 52 − 2 (tes cartes) − 2 (les siennes) − ${boardLen} (board) = ${52 - 4 - boardLen}.`;
+}
+
+/**
+ * Équité exacte entre deux mains connues, board de 3 ou 4 cartes, hero derrière.
+ * Au turn, l'équité se lit directement sur les outs : (outs + égalités × ½) / rivers possibles.
+ */
+export function howEquityExact(boardLen: number, outs: number, ties = 0): string {
   const remaining = 52 - 4 - boardLen;
-  const runouts = boardLen === 3 ? `les ${(remaining * (remaining - 1)) / 2} combinaisons turn + river possibles` : `les ${remaining} rivers possibles`;
-  return `Calcul exact : ${runouts} sont toutes jouées.\nVictoire = 1, égalité = ½, défaite = 0 ; l’équité est la moyenne.`;
+  if (boardLen === 4) {
+    const losses = remaining - outs - ties;
+    const result = f1((100 * (outs + ties / 2)) / remaining);
+    const split =
+      ties > 0
+        ? `Tes ${outs} outs gagnent (1), ${ties} river${ties > 1 ? 's' : ''} donne${ties > 1 ? 'nt' : ''} l’égalité (½), les ${losses} autres perdent (0) : ` +
+          `(${outs} + ${ties} × ½) / ${remaining} = ${result} %.`
+        : `Tes ${outs} outs gagnent, les ${losses} autres rivers le laissent devant : ${outs} / ${remaining} = ${result} %.`;
+    return `${unseenKnown(boardLen)} Ce sont les ${remaining} rivers possibles.\n${split}`;
+  }
+  return (
+    `${unseenKnown(boardLen)} Deux cartes à venir : ${remaining} × ${remaining - 1} / 2 = ${(remaining * (remaining - 1)) / 2} combinaisons turn + river, toutes jouées (victoire 1, égalité ½).\n` +
+    `Plus précis que tes ${outs} outs × 4 : le calcul compte aussi les tirages qui demandent deux cartes, les égalités et les cartes qui l’améliorent lui.`
+  );
 }
 
 /** Marge d'erreur (à 95 %) d'une simulation de `n` donnes autour de l'équité `p`. */
@@ -78,10 +98,11 @@ export function howSimulation(equity: number, iterations: number): string {
   );
 }
 
-/** Équité préflop simulée sur des boards tirés au hasard. */
+/** Équité préflop simulée sur des boards tirés au hasard (deux mains visibles, aucune carte au board). */
 export function howEquitySimulated(equity: number, iterations: number): string {
   return (
-    `Simulation : ${int(iterations)} boards de 5 cartes tirés au hasard ; on compte la part des pots gagnés (égalité = ½).\n` +
+    `Cartes inconnues : 52 − 4 (vos deux mains) = 48, dont 5 vont sortir : ${int(choose(48, 5))} boards possibles, trop pour un calcul de tête.\n` +
+    `Simulation : ${int(iterations)} de ces boards tirés au hasard ; on compte la part des pots gagnés (égalité = ½).\n` +
     `Marge d’erreur : environ ± ${margin(equity, iterations)} point.`
   );
 }

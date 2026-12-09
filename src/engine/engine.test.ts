@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseCards, seededRng } from './cards';
+import { drawRandom, parseCards, seededRng } from './cards';
 import { Category, categoryOf, evaluate } from './evaluator';
 import { equity, equityExact, equityVsRandom } from './equity';
-import { hitProbability, improvementOuts, mRatio, outsAgainst, requiredEquity, rule24 } from './odds';
+import { hitProbability, improvementOuts, mRatio, outsAgainst, outsBreakdown, requiredEquity, rule24, tiesAgainst } from './odds';
 import { ALL_CLASSES, HAND_PERCENTILE, chenScore, classOf, combosOf, parseRange, rangePercent } from './hands';
 import { RFI_6MAX, sklanskyGroup } from '../content/ranges';
 
@@ -73,6 +73,38 @@ describe('outs et cotes', () => {
     const outs = outsAgainst(parseCards('9h8h'), parseCards('AdKc'), parseCards('7c6d2s'));
     // 4 dix + 4 cinq, plus les 9 et 8 (paires qui battent hauteur as) = 14 au total
     expect(outs.length).toBe(14);
+  });
+
+  it('détaille les outs par main obtenue', () => {
+    const [hero, villain] = [parseCards('5h4h'), parseCards('KcQd')];
+    const turn = parseCards('Kh9h2c7s');
+    expect(outsBreakdown(hero, villain, turn, outsAgainst(hero, villain, turn))).toBe(
+      '9 pour la couleur (13 ♥ − 4 déjà visibles) : A♥ Q♥ J♥ 10♥ 8♥ 7♥ 6♥ 3♥ 2♥',
+    );
+    const ace = parseCards('Ah5h');
+    const flop = parseCards('Kh9h2c');
+    expect(outsBreakdown(ace, villain, flop, outsAgainst(ace, villain, flop))).toBe(
+      '9 pour la couleur (13 ♥ − 4 déjà visibles) : Q♥ J♥ 10♥ 8♥ 7♥ 6♥ 4♥ 3♥ 2♥ ; 3 pour une paire d’as : A♠ A♦ A♣',
+    );
+  });
+
+  it('au turn, équité = (outs + égalités × ½) / 44', () => {
+    // Double paire au board : un as, un roi ou un neuf partagent le pot, un valet fait gagner hero.
+    const [hero, villain, board] = [parseCards('Jd3s'), parseCards('Qs2c'), parseCards('9s9dKcKh')];
+    expect(outsAgainst(hero, villain, board).length).toBe(3);
+    expect(tiesAgainst(hero, villain, board).length).toBe(8);
+    expect(equityExact([hero, villain], board).equity[0]).toBeCloseTo((3 + 8 / 2) / 44, 10);
+
+    const rng = seededRng(11);
+    let checked = 0;
+    while (checked < 40) {
+      const cs = drawRandom(8, [], rng);
+      const [h, v, b] = [cs.slice(0, 2), cs.slice(2, 4), cs.slice(4)];
+      if (evaluate([...h, ...b]) >= evaluate([...v, ...b])) continue;
+      const expected = (outsAgainst(h, v, b).length + tiesAgainst(h, v, b).length / 2) / 44;
+      expect(equityExact([h, v], b).equity[0]).toBeCloseTo(expected, 10);
+      checked++;
+    }
   });
 
   it('applique la règle du 2 et du 4', () => {
