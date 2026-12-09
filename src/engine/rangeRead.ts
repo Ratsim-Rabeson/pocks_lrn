@@ -56,7 +56,8 @@ export function isCleanBoard(board: readonly Card[]): boolean {
   return !hasStraight(rankMask(board));
 }
 
-function isDraw(combo: readonly Card[], board: readonly Card[]): boolean {
+/** Tirage couleur ou tirage quinte à deux sorties qui utilise une carte en main (flop ou turn). */
+export function isDraw(combo: readonly Card[], board: readonly Card[]): boolean {
   if (board.length >= 5) return false;
   const all = [...combo, ...board];
   // Tirage couleur : 4 cartes d'une couleur dont au moins une en main.

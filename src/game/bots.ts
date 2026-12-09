@@ -1,12 +1,14 @@
 import { Rng, defaultRng } from '../engine/cards';
-import { equityVsRandom } from '../engine/equity';
+import { equityVsRandom, equityVsRanges } from '../engine/equity';
 import { HAND_PERCENTILE, classOf } from '../engine/hands';
+import { estimateRange } from './rangeModel';
 import type { Action, Table } from './table';
 
 /**
  * Adversaires virtuels. Chaque profil reprend un style décrit dans le programme :
  * serré-agressif, large-passif, maniaque, équilibré (inspiré du jeu GTO).
- * Le niveau (1 à 3) règle la précision : bruit dans l'estimation, respect des pot odds, position.
+ * Le niveau (1 à 3) règle la précision : bruit dans l'estimation, respect des pot odds, position,
+ * et lecture des ranges après le flop (1 : mains aléatoires, 2 : ranges préflop, 3 : ranges suivies à chaque tour).
  */
 export type BotStyle = 'tag' | 'lap' | 'maniac' | 'gto';
 export type BotLevel = 1 | 2 | 3;
@@ -89,10 +91,20 @@ export function decide(table: Table, seat: number, profile: BotProfile, rng: Rng
     return { type: 'call', speed: premium && facingRaise ? 'snap' : undefined };
   }
 
-  // Postflop : équité estimée contre des mains aléatoires, corrigée selon le nombre d'adversaires.
-  const eqRaw = equityVsRandom(p.hole, table.board, opponents, ITERATIONS[profile.level], rng);
+  // Postflop : équité contre des mains aléatoires (niveau 1) ou contre les ranges estimées des adversaires.
+  const readsRanges = profile.level >= 2;
+  const eqRaw = readsRanges
+    ? equityVsRanges(
+        p.hole,
+        table.board,
+        table.inHand().filter((o) => o.seat !== seat).map((o) => estimateRange(table, o.seat, { postflop: profile.level === 3 })),
+        ITERATIONS[profile.level],
+        rng,
+      )
+    : equityVsRandom(p.hole, table.board, opponents, ITERATIONS[profile.level], rng);
   const eq = Math.min(1, Math.max(0, eqRaw + noise));
-  const strongThreshold = opponents > 1 ? 0.55 : 0.68;
+  // Contre une range, l'équité est plus basse que contre des mains aléatoires : seuils de valeur abaissés.
+  const strongThreshold = readsRanges ? (opponents > 1 ? 0.45 : 0.6) : opponents > 1 ? 0.55 : 0.68;
 
   if (legal.canCheck) {
     if (eq > strongThreshold && rng() < 0.4 + params.aggression * 0.5 && legal.canRaise) {
