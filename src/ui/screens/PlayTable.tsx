@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cardToString, parseCards } from '../../engine/cards';
 import { STYLE_NAMES_FR, decide, type BotProfile, type BotStyle } from '../../game/bots';
 import { adviseFor, basisText, mistakeQuestion } from '../../game/coach';
+import { buildHandValues, type HandValues } from '../../game/handValues';
 import { loadPlayConfig } from '../../game/playConfig';
 import { Table, type Action } from '../../game/table';
 import { addToReview } from '../../training/srs';
@@ -9,6 +10,7 @@ import { TERM_BY_ID } from '../../content/glossary';
 import { stripCalcs } from '../../training/explain';
 import { Calc } from '../components/Calc';
 import { CardRow, CardView } from '../components/CardView';
+import { HandValuesModal } from '../components/HandValuesModal';
 import { useGlossary } from '../glossary';
 import { href } from '../router';
 import type { Settings } from '../settings';
@@ -40,6 +42,8 @@ export function PlayTable({ settings }: { settings: Settings }) {
   const [session, setSession] = useState({ hands: 0, net: 0, mistakes: 0 });
   const startStack = cfg.stackBB * cfg.bigBlind;
   const glossary = useGlossary();
+  const [showValues, setShowValues] = useState(false);
+  const closeValues = useCallback(() => setShowValues(false), []);
 
   const startHand = useCallback(() => {
     if (cfg.botsRebuy) {
@@ -61,16 +65,16 @@ export function PlayTable({ settings }: { settings: Settings }) {
     if (table.handNumber === 0) startHand();
   }, [startHand, table]);
 
-  // Les bots jouent chacun leur tour ; ils attendent tant que le lexique est ouvert.
+  // Les bots jouent chacun leur tour ; ils attendent tant qu'une fenêtre (lexique, chiffres) est ouverte.
   useEffect(() => {
-    if (glossary.isOpen || table.handOver || table.toAct < 0 || table.toAct === HERO) return;
+    if (glossary.isOpen || showValues || table.handOver || table.toAct < 0 || table.toAct === HERO) return;
     const seat = table.toAct;
     const t = setTimeout(() => {
       table.act(decide(table, seat, profiles[seat]!));
       refresh();
     }, cfg.speed);
     return () => clearTimeout(t);
-  }, [version, table, profiles, cfg.speed, glossary.isOpen]);
+  }, [version, table, profiles, cfg.speed, glossary.isOpen, showValues]);
 
   // Fin de main : bilan de session
   const lastCounted = useRef(0);
@@ -85,6 +89,14 @@ export function PlayTable({ settings }: { settings: Settings }) {
   const heroTurn = !table.handOver && table.toAct === HERO;
   const advice = useMemo(() => (heroTurn ? adviseFor(table, HERO) : null), [heroTurn, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const legal = heroTurn ? table.legalActions(HERO) : null;
+
+  // Chiffres de la décision en cours ; après avoir joué, ceux de la dernière décision de la main.
+  const values = useMemo(() => (advice ? buildHandValues(table, HERO, advice) : null), [advice, table]);
+  const [lastValues, setLastValues] = useState<HandValues | null>(null);
+  useEffect(() => {
+    if (values) setLastValues(values);
+  }, [values]);
+  const shownValues = values ?? (lastValues?.handNumber === table.handNumber ? lastValues : null);
 
   useEffect(() => {
     if (legal) setRaiseTo(legal.minRaiseTo);
@@ -140,10 +152,24 @@ export function PlayTable({ settings }: { settings: Settings }) {
           Main {table.handNumber} · {session.net >= 0 ? '+' : ''}
           {(session.net / cfg.bigBlind).toFixed(1)} bb · {session.mistakes} erreur(s) coach
         </span>
-        <button className="btn btn-ghost btn-sm" onClick={() => setShowHistory((s) => !s)}>
-          Historique
-        </button>
+        <div className="play-head-actions">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={!shownValues}
+            title={shownValues ? undefined : 'Disponible dès que c’est à toi de jouer'}
+            onClick={() => setShowValues(true)}
+          >
+            Chiffres
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowHistory((s) => !s)}>
+            Historique
+          </button>
+        </div>
       </div>
+
+      {showValues && shownValues && (
+        <HandValuesModal values={shownValues} current={!!values} fourColor={settings.fourColor} onClose={closeValues} />
+      )}
 
       <div className="poker-table">
         <div className="table-center">

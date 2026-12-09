@@ -11,6 +11,7 @@ const LEVEL_LABEL = { 1: 'Essentiel', 2: 'Régulier', 3: 'Avancé' } as const;
 export function GlossaryBrowser({ focus, autoFocusSearch }: { focus?: string; autoFocusSearch?: boolean }) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<GlossaryCategory | 'all'>('all');
+  const [calcOnly, setCalcOnly] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   const list = useMemo(() => {
@@ -18,9 +19,10 @@ export function GlossaryBrowser({ focus, autoFocusSearch }: { focus?: string; au
     return GLOSSARY.filter(
       (t) =>
         (cat === 'all' || t.category === cat) &&
-        (!q || `${t.term} ${t.aka ?? ''} ${t.definition}`.toLowerCase().includes(q)),
+        (!calcOnly || !!t.calc) &&
+        (!q || `${t.term} ${t.aka ?? ''} ${t.definition} ${t.calc?.formula ?? ''}`.toLowerCase().includes(q)),
     ).sort((a, b) => a.term.localeCompare(b.term, 'fr'));
-  }, [query, cat]);
+  }, [query, cat, calcOnly]);
 
   useEffect(() => {
     if (focus) root.current?.querySelector(`[data-term="${focus}"]`)?.scrollIntoView({ block: 'center' });
@@ -45,16 +47,28 @@ export function GlossaryBrowser({ focus, autoFocusSearch }: { focus?: string; au
             {CATEGORY_NAMES[c]}
           </button>
         ))}
+        <button className={`calc-filter${calcOnly ? ' active' : ''}`} aria-pressed={calcOnly} onClick={() => setCalcOnly((v) => !v)}>
+          Avec calcul
+        </button>
       </div>
       <div className="terms">
         {list.map((t) => (
-          <div key={t.id} data-term={t.id}className={`term${focus === t.id ? ' focus' : ''}`}>
+          <div key={t.id} data-term={t.id} className={`term${focus === t.id ? ' focus' : ''}`}>
             <div className="term-head">
               <strong>{t.term}</strong>
               <span className={`lvl lvl-${t.level}`}>{LEVEL_LABEL[t.level]}</span>
             </div>
             {t.aka && <small className="aka">Aussi : {t.aka}</small>}
             <p>{t.definition}</p>
+            {t.calc && (
+              <div className="term-calc">
+                <small>Calcul</small>
+                <p className="formula">{t.calc.formula}</p>
+                <p>
+                  <b>Exemple :</b> {t.calc.example}
+                </p>
+              </div>
+            )}
             {t.example && <p className="example">Exemple : {t.example}</p>}
             <small className="aka">{CATEGORY_NAMES[t.category]}</small>
           </div>

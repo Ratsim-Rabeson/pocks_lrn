@@ -23,9 +23,16 @@ export interface Term {
   level: 1 | 2 | 3;
   definition: string;
   example?: string;
+  /** Pour les mots qui désignent une valeur : comment la calculer, avec un exemple chiffré. */
+  calc?: TermCalc;
 }
 
-export const GLOSSARY: Term[] = [
+export interface TermCalc {
+  formula: string;
+  example: string;
+}
+
+const TERMS: Term[] = [
   // ---------------- Préflop ----------------
   { id: 'limp', term: 'Limp', category: 'preflop', level: 1, definition: 'Entrer dans le coup préflop en payant seulement la grosse blinde, sans relancer.', example: 'UTG paie 2 € à 1/2 € : il limpe. Le jeu moderne le déconseille, sauf depuis la petite blinde.' },
   { id: 'overlimp', term: 'Over-limp', category: 'preflop', level: 2, definition: 'Limper derrière un ou plusieurs joueurs qui ont déjà limpé.', example: 'Deux joueurs limpent, tu paies aussi la grosse blinde avec 6♠5♠ au bouton.' },
@@ -88,6 +95,7 @@ export const GLOSSARY: Term[] = [
 
   // ---------------- Maths ----------------
   { id: 'outs', term: 'Outs', category: 'maths', level: 1, definition: 'Les cartes encore cachées qui améliorent ta main pour la faire gagner.' },
+  { id: 'rule24', term: 'Règle du 2 et du 4', category: 'maths', level: 1, definition: 'Raccourci de calcul mental pour passer des outs à un pourcentage : × 2 pour une carte à venir, × 4 pour deux cartes.' },
   { id: 'potodds', term: 'Pot odds (cote du pot)', category: 'maths', level: 1, definition: 'Rapport entre ce que tu dois payer et ce que tu peux gagner. Donne l’équité minimale pour payer.' },
   { id: 'impliedodds', term: 'Cotes implicites', category: 'maths', level: 2, definition: 'Ce que tu espères gagner en plus aux rues suivantes si tu touches. Elles justifient de payer un tirage un peu trop cher.' },
   { id: 'reverseimplied', term: 'Cotes implicites inverses', category: 'maths', level: 3, definition: 'Ce que tu risques de perdre en plus quand tu touches une main qui reste battue (petite couleur contre couleur supérieure).' },
@@ -136,5 +144,97 @@ export const GLOSSARY: Term[] = [
   { id: 'bankroll', term: 'Bankroll', category: 'table', level: 1, definition: 'L’argent réservé au poker. Règle courante : 30 à 50 caves en cash game, 100 buy-ins ou plus en tournoi.' },
   { id: 'runittwice', term: 'Run it twice', category: 'table', level: 3, definition: 'Après un tapis, distribuer le reste du board deux fois et partager le pot selon les résultats, pour réduire la variance.' },
 ];
+
+/**
+ * Calculs des mots chiffrés. Les nombres des exemples sont recalculés par glossary.test.ts.
+ */
+const CALCS: Record<string, TermCalc> = {
+  outs: {
+    formula: 'Compte les cartes inconnues qui te font passer devant. Repères : tirage couleur 13 − 4 = 9, tirage bilatéral 2 × 4 = 8, gutshot 4, deux overcards 2 × 3 = 6.',
+    example: '5♥4♥ sur K♥9♥2♣ contre K♣Q♦ : 13 cœurs − 4 déjà visibles (5♥, 4♥, K♥, 9♥) = 9 outs. Avec A♥5♥, les 3 as restants comptent aussi (paire d’as > paire de rois) : 12 outs.',
+  },
+  rule24: {
+    formula: '% de toucher ≈ outs × 2 avec une carte à venir, outs × 4 avec deux cartes (flop → river). Au-delà de 8 outs sur deux cartes : outs × 4 − (outs − 8).',
+    example: '9 outs au flop : 9 × 4 = 36 % (exact : 35.0 %). Au turn : 9 × 2 = 18 % (exact : 9 / 46 = 19.6 %).',
+  },
+  oesd: {
+    formula: '2 rangs complètent la quinte × 4 cartes chacun = 8 outs.',
+    example: '9♠8♦ sur 7♣6♥2♠ : un 10 ou un 5 donne la quinte, 4 + 4 = 8 outs. Règle du 4 : 32 % d’ici la river (exact : 31.5 %).',
+  },
+  gutshot: {
+    formula: '1 seul rang complète la quinte × 4 cartes = 4 outs.',
+    example: '9♠8♦ sur J♣7♥2♠ : seul un 10 complète, 4 outs. Règle du 4 : 16 % d’ici la river (exact : 16.5 %).',
+  },
+  combodraw: {
+    formula: 'Outs de couleur + outs de quinte − les cartes comptées deux fois (celles de la couleur qui complètent aussi la quinte).',
+    example: 'J♥T♥ sur 9♥8♥2♣ : 9 cœurs + 8 dames ou 7 − Q♥ et 7♥ déjà comptés = 15 outs. Règle du 4 corrigée : 15 × 4 − 7 = 53 % (exact : 54.1 %) : favori contre une paire.',
+  },
+  backdoor: {
+    formula: 'Il faut deux cartes précises de suite : (outs au turn / 47) × (outs à la river / 46).',
+    example: 'Trois cœurs après le flop (deux en main, un au board) : 10/47 × 9/46 = 4.2 % de finir couleur, soit environ 1 out.',
+  },
+  potodds: {
+    formula: 'Équité requise = ce que tu paies / pot final (pot + mise adverse + ton call). Cote = (pot final − ce que tu paies) / ce que tu paies, « contre 1 ».',
+    example: 'Pot de 100, il mise 50 : tu paies 50 pour un pot final de 200 → 50 / 200 = 25 %. Cote : 150 / 50 = 3 contre 1, il faut gagner au moins 1 fois sur 4.',
+  },
+  impliedodds: {
+    formula: 'Gain futur nécessaire = ce que tu paies / ton équité − pot final.',
+    example: 'Pot 100, mise 50 au turn, tirage couleur : 9 / 46 = 19.6 % < 25 % requis. Il faudrait gagner en plus 50 / 0.196 − 200 ≈ 56 à la river quand tu touches.',
+  },
+  equity: {
+    formula: 'Équité = (donnes gagnées + égalités partagées) / donnes possibles. On la compte exactement quand il reste peu de cartes, sinon on la simule.',
+    example: 'Au turn, 5♥4♥ sur K♥9♥2♣7♠ contre K♣Q♦ : 9 rivers sur 44 te font gagner → 9 / 44 = 20.5 %. Préflop, AK contre QQ : environ 43 %.',
+  },
+  foldequity: {
+    formula: 'EV d’une mise = % de fold × pot + % de call × (EV quand il paie). Un bluff pur est rentable s’il jette plus de mise / (pot + mise).',
+    example: 'Bluff de 50 dans un pot de 100 : il faut qu’il jette plus de 50 / 150 = 33 % du temps. S’il jette 40 % : 0.4 × 100 − 0.6 × 50 = +10.',
+  },
+  ev: {
+    formula: 'EV du call = ton équité × pot final − ce que tu paies.',
+    example: 'Pot 100, il mise 50, tu as 30 % d’équité : 0.30 × 200 − 50 = +10. En moyenne, ce call rapporte 10.',
+  },
+  range: {
+    formula: 'Part des mains = combinaisons de la range / 1326. Une paire = 6 combos, une main assortie = 4, dépareillée = 12.',
+    example: 'Range « 22+, AKs, AKo » : 13 paires × 6 + 4 + 12 = 94 combos → 94 / 1326 = 7.1 % des mains.',
+  },
+  blocker: {
+    formula: 'Combos d’une paire = k × (k − 1) / 2, avec k cartes du rang encore inconnues. Main non paire : cartes restantes du 1er rang × celles du 2e.',
+    example: 'Sans as visible, AA = 4 × 3 / 2 = 6 combos. Si tu tiens un as : 3 × 2 / 2 = 3. AK passe de 16 à 3 × 4 = 12 combos.',
+  },
+  mdf: {
+    formula: 'MDF = pot / (pot + mise).',
+    example: 'Mise de 50 dans un pot de 100 : 100 / 150 = 67 %. Il faut continuer avec au moins deux tiers de ta range, sinon ses bluffs gagnent à coup sûr.',
+  },
+  spr: {
+    formula: 'SPR = tapis effectif / pot au flop.',
+    example: 'Tapis de 950 et 1200, pot de 100 au flop : 950 / 100 = 9.5. Sous 3, une top paire suffit souvent pour aller à tapis ; au-delà de 10, il faut une main bien plus forte.',
+  },
+  vpip: {
+    formula: 'VPIP = mains où il a payé ou relancé préflop / mains distribuées × 100. Les blindes forcées et un check en grosse blinde ne comptent pas.',
+    example: 'Sur 200 mains, il a payé ou relancé 46 fois : 46 / 200 = 23 %.',
+  },
+  pfr: {
+    formula: 'PFR = mains relancées préflop / mains distribuées × 100. Toujours inférieur ou égal au VPIP.',
+    example: 'Sur ces 200 mains, il a relancé 38 fois : 38 / 200 = 19 %. Écart VPIP − PFR de 4 points : joueur agressif. Un écart de 20 points (35 / 15) signe un joueur passif.',
+  },
+  mratio: {
+    formula: 'M = tapis / (petite blinde + grosse blinde + total des antes).',
+    example: 'Tapis 6000, blindes 100/200, ante 25 à 9 joueurs : 6000 / (100 + 200 + 225) = 11.4 → zone jaune.',
+  },
+  effectivestack: {
+    formula: 'Tapis effectif = le plus petit des deux tapis.',
+    example: 'Tu as 1500, il a 800 : le tapis effectif est 800. Contre lui, tu ne peux ni gagner ni perdre plus de 800.',
+  },
+  icm: {
+    formula: 'Valeur ICM = Σ (probabilité de finir à chaque place × prix de cette place). Probabilité de finir 1er = part des jetons (modèle de Malmuth-Harville).',
+    example: 'Deux joueurs, prix 70 € et 30 €, tapis 6000 et 4000 : le gros finit 1er 60 % du temps → 0.6 × 70 + 0.4 × 30 = 54 €. Avec 60 % des jetons, il n’a que 54 % des prix.',
+  },
+  bankroll: {
+    formula: 'Bankroll conseillée = nombre de caves × cave maximale de la limite.',
+    example: 'En NL10 (cave de 10 €), avec 40 caves : 40 × 10 = 400 €.',
+  },
+};
+
+export const GLOSSARY: Term[] = TERMS.map((t) => (CALCS[t.id] ? { ...t, calc: CALCS[t.id] } : t));
 
 export const TERM_BY_ID: Record<string, Term> = Object.fromEntries(GLOSSARY.map((t) => [t.id, t]));

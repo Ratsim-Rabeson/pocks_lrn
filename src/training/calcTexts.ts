@@ -70,6 +70,14 @@ function margin(p: number, n: number): string {
   return f1(196 * Math.sqrt((p * (1 - p)) / n));
 }
 
+/** Simulation du coach : nombre de donnes, définition de l'équité, marge d'erreur. */
+export function howSimulation(equity: number, iterations: number): string {
+  return (
+    `Simulation : ${int(iterations)} donnes ; l’équité est la part moyenne du pot gagnée (égalité partagée). ` +
+    `Marge d’erreur : environ ± ${margin(equity, iterations)} points.`
+  );
+}
+
 /** Équité préflop simulée sur des boards tirés au hasard. */
 export function howEquitySimulated(equity: number, iterations: number): string {
   return (

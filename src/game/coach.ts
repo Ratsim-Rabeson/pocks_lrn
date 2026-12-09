@@ -113,7 +113,7 @@ export function adviseFor(table: Table, seat: number, iterations = 2000): CoachA
       outs: howOuts(outsCards.length, outsText, table.board.length),
       top:
         `Les 169 mains de départ classées par score de Chen (puis par rareté), en comptant leurs 1326 combinaisons : ` +
-        `${hc} fait partie des ${top} % meilleures mains.`,
+        (top <= 50 ? `${hc} fait partie des ${top} % meilleures mains.` : `${hc} est loin dans le classement : ${top >= 100 ? 'moins de 1 %' : `seules ${100 - top} %`} des mains de départ sont plus faibles.`),
       sklansky:
         'Groupes de Sklansky-Malmuth : du groupe 1 (AA, KK, QQ, JJ, AKs), le plus fort, au groupe 8, le plus faible encore jouable.\n' +
         `${hc} : ${group <= 8 ? `groupe ${group}` : 'hors des 8 groupes'}.`,

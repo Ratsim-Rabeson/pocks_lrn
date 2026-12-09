@@ -915,6 +915,31 @@ h3 {
   margin: 6px 0;
   line-height: 1.45;
 }
+.term-calc {
+  border-left: 3px solid var(--gold);
+  background: rgba(232, 194, 107, 0.07);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin: 8px 0;
+}
+.term-calc small {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.term-calc p {
+  margin: 4px 0;
+  font-size: 0.92rem;
+}
+.term-calc .formula {
+  font-weight: 600;
+}
+.cat-filter button.calc-filter {
+  border-style: dashed;
+  border-color: var(--gold);
+}
 .term-head {
   display: flex;
   justify-content: space-between;
@@ -1078,4 +1103,71 @@ h3 {
     border-radius: 0;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
+}
+
+/* ---------- chiffres de la main ---------- */
+.play-head-actions {
+  display: flex;
+  gap: 6px;
+}
+.values-situation {
+  background: var(--felt-dark);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.values-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.values-cards > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.values-cards small {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+.values-situation p {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.values-situation b {
+  color: var(--text);
+}
+.value-card {
+  background: var(--panel-2);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.value-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.value-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.value-card-head b {
+  color: var(--gold);
+  font-size: 1.2rem;
+  text-align: right;
+}
+.value-card p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+  font-size: 0.92rem;
+}
+.value-card .link-btn {
+  margin-top: 6px;
+  font-size: 0.88rem;
+}
+.value-verdict {
+  border-left: 3px solid var(--gold);
 }
