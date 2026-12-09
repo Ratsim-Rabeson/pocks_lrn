@@ -100,9 +100,10 @@ describe('lecture de range', () => {
         expect(q.visual?.ranges?.length).toBeGreaterThan(0);
         for (const r of q.visual!.ranges!) {
           const w = Object.values(r.weights);
-          expect(w.length).toBeGreaterThan(0);
+          // Un poids de 0 est permis (classe absente), mais la grille doit montrer au moins une main.
+          expect(w.some((x) => x > 0)).toBe(true);
           for (const x of w) {
-            expect(x).toBeGreaterThan(0);
+            expect(x).toBeGreaterThanOrEqual(0);
             expect(x).toBeLessThanOrEqual(1);
           }
         }

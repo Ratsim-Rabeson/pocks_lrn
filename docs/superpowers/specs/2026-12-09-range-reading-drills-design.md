@@ -17,7 +17,7 @@ A simplified, teachable model, not a solver.
 - Functions:
   - `rangeCombos(classes, dead)`: concrete combos with card removal.
   - `tierOf(combo, board)`.
-  - `narrow(combos, board, action, prevBoard?)`.
+  - `narrow(combos, board, action)`. On a 5-card board it reads the turn as `board.slice(0, 4)` to find missed draws.
   - `tierBreakdown(combos, board)`.
   - `classWeights(combos)`: the share of each class that's still in the range, for the grid.
   - `shareAhead(hero, board, combos)`: the share of villain's combos that beat hero right now.
@@ -61,7 +61,7 @@ Each drill lives in `src/training/drills/ranges.ts` and is registered in `DRILLS
 
 ## 4. UI
 
-- `QuestionVisual.range?: { label: string; weights: Record<string, number>; reveal: 'before' | 'after' }` stays JSON-serializable, so spaced repetition keeps working.
+- `QuestionVisual.ranges?: RangeVisual[]`, where `RangeVisual` is `{ label: string; weights: Record<string, number>; reveal: 'before' | 'after' }`. A question can carry several grids (e.g. the preflop range before answering and the narrowed range after). It stays JSON-serializable, so spaced repetition keeps working.
 - New `src/ui/components/RangeGrid.tsx`: a compact 13×13 grid. A cell's opacity is the share of that class still in the range. It's drawn inside the felt in `DrillSession`.
 - The Home screen already lists drills by module, so nothing to change there.
 
