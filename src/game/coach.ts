@@ -1,8 +1,10 @@
 import { cardToString } from '../engine/cards';
-import { equityVsRandom, equityVsRanges } from '../engine/equity';
+import { equityVsRandom, equityVsRanges, type WeightedRange } from '../engine/equity';
 import { HAND_PERCENTILE, classOf } from '../engine/hands';
 import { describeOuts, improvementOuts, rule24 } from '../engine/odds';
 import { sklanskyGroup } from '../content/ranges';
+import { howEquityCoach, howRequired, howRule24 } from '../training/calcTexts';
+import { calc } from '../training/explain';
 import type { Question } from '../training/types';
 import { estimateRange } from './rangeModel';
 import type { ActionType, Table } from './table';
@@ -21,6 +23,28 @@ export interface CoachAdvice {
   topPercent: number;
   sklansky: number;
   verdict: string;
+  /** Nombre de donnes simulées pour l'équité. */
+  iterations: number;
+  /** Largeur de la range estimée de chaque adversaire (part des mains possibles), vide préflop. */
+  rangeWidths: { name: string; percent: number }[];
+  /** Texte des tooltips de calcul de chaque valeur affichée. */
+  how: { equity: string; required: string; outs: string; top: string; sklansky: string };
+}
+
+/** Part des mains possibles (combos sans carte du board) que couvre une range pondérée. */
+function rangeWidth(range: WeightedRange, boardLen: number): number {
+  const possible = ((52 - boardLen) * (51 - boardLen)) / 2;
+  return range.weights.reduce((n, w) => n + w, 0) / possible;
+}
+
+function howOuts(outs: number, outsText: string, boardLen: number): string {
+  if (!outs) return 'Aucune carte ne te donne une double paire ou mieux (les simples paires ne comptent pas).';
+  const lines = [
+    `Cartes qui te donnent une main plus forte, double paire ou mieux, que le board n’offre pas à tout le monde : ${outsText}.`,
+    `Prochaine carte : ${howRule24(outs, 1).split('\n')[0]}`,
+  ];
+  if (boardLen === 3) lines.push(`Jusqu’à la river, si tu vois les deux cartes : ${howRule24(outs, 2).split('\n')[0]}`);
+  return lines.join('\n');
 }
 
 /**
@@ -33,10 +57,12 @@ export function adviseFor(table: Table, seat: number, iterations = 2000): CoachA
   const others = table.inHand().filter((o) => o.seat !== seat);
   const opponents = others.length;
   const basis = table.street === 'preflop' ? 'random' : 'ranges';
+  const ranges = basis === 'ranges' ? others.map((o) => estimateRange(table, o.seat)) : [];
   const equity =
     basis === 'ranges'
-      ? equityVsRanges(p.hole, table.board, others.map((o) => estimateRange(table, o.seat)), iterations)
+      ? equityVsRanges(p.hole, table.board, ranges, iterations)
       : equityVsRandom(p.hole, table.board, opponents, iterations);
+  const rangeWidths = ranges.map((r, i) => ({ name: others[i].name, percent: rangeWidth(r, table.board.length) }));
   const pot = table.pot;
   const required = legal.toCall > 0 ? legal.toCall / (pot + legal.toCall) : 0;
   const outsCards = table.board.length >= 3 && table.board.length <= 4 ? improvementOuts(p.hole, table.board) : [];
@@ -63,6 +89,9 @@ export function adviseFor(table: Table, seat: number, iterations = 2000): CoachA
     verdict =
       equity > 0.6 ? 'Main forte : mise pour la valeur.' : equity > 0.4 ? 'Main moyenne : check ou petite mise.' : 'Main faible : check, ou bluff avec un tirage.';
   }
+  const outsText = describeOuts(outsCards);
+  const top = Math.max(1, Math.round(HAND_PERCENTILE[hc] * 100));
+  const group = sklanskyGroup(hc);
   return {
     equity,
     basis,
@@ -71,11 +100,24 @@ export function adviseFor(table: Table, seat: number, iterations = 2000): CoachA
     pot,
     required,
     outs: outsCards.length,
-    outsText: describeOuts(outsCards),
+    outsText,
     handClass: hc,
     topPercent: HAND_PERCENTILE[hc],
-    sklansky: sklanskyGroup(hc),
+    sklansky: group,
     verdict,
+    iterations,
+    rangeWidths,
+    how: {
+      equity: howEquityCoach(equity, iterations, hc, opponents, rangeWidths),
+      required: howRequired(legal.toCall, pot + legal.toCall),
+      outs: howOuts(outsCards.length, outsText, table.board.length),
+      top:
+        `Les 169 mains de départ classées par score de Chen (puis par rareté), en comptant leurs 1326 combinaisons : ` +
+        `${hc} fait partie des ${top} % meilleures mains.`,
+      sklansky:
+        'Groupes de Sklansky-Malmuth : du groupe 1 (AA, KK, QQ, JJ, AKs), le plus fort, au groupe 8, le plus faible encore jouable.\n' +
+        `${hc} : ${group <= 8 ? `groupe ${group}` : 'hors des 8 groupes'}.`,
+    },
   };
 }
 
@@ -89,7 +131,7 @@ export function mistakeQuestion(table: Table, seat: number, advice: CoachAdvice,
   if (!isMistake) return null;
   const p = table.players[seat];
   const good = margin > 0 ? 'call' : 'fold';
-  const cardsToCome = table.board.length === 3 ? 2 : 1;
+  const cardsToCome: 1 | 2 = table.board.length === 3 ? 2 : 1;
   return {
     drillId: 'callfold',
     key: 'callfold:partie',
@@ -109,8 +151,11 @@ export function mistakeQuestion(table: Table, seat: number, advice: CoachAdvice,
     ],
     answer: good,
     explanation:
-      `Équité estimée ${Math.round(advice.equity * 100)} % ${basisText(advice)}, il fallait ${Math.round(advice.required * 100)} %.` +
-      (advice.outs && table.board.length < 5 ? ` ${advice.outs} outs d’amélioration (≈ ${rule24(advice.outs, cardsToCome as 1 | 2)} %).` : '') +
+      `Équité estimée ${calc(`${Math.round(advice.equity * 100)} %`, advice.how.equity)} ${basisText(advice)}, ` +
+      `il fallait ${calc(`${Math.round(advice.required * 100)} %`, advice.how.required)}.` +
+      (advice.outs && table.board.length < 5
+        ? ` ${advice.outs} outs d’amélioration (≈ ${calc(`${rule24(advice.outs, cardsToCome)} %`, howRule24(advice.outs, cardsToCome))}).`
+        : '') +
       ` → ${good === 'call' ? 'call' : 'fold'}.`,
   };
 }

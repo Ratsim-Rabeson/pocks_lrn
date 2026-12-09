@@ -4,6 +4,16 @@ import { equity, equityExact } from '../../engine/equity';
 import { ALL_CLASSES, classOf, comboCount, combosOf, isPair, isSuited } from '../../engine/hands';
 import { callEV, describeOuts, hitProbability, outsAgainst, requiredEquity, rule24 } from '../../engine/odds';
 import { numericOptions, pct } from '../options';
+import { calc } from '../explain';
+import {
+  howEV,
+  howEquityExact,
+  howEquitySimulated,
+  howHit,
+  howOdds,
+  howRequired,
+  howRule24,
+} from '../calcTexts';
 import type { Drill, Level } from '../types';
 
 const s = (cs: readonly Card[]) => cs.map(cardToString);
@@ -94,8 +104,8 @@ export const outsDrill: Drill = {
       answer,
       explanation:
         `${n} outs : ${describeOuts(sc.outs)}. ` +
-        `Règle du ${cardsToCome === 2 ? '4' : '2'} : environ ${rule24(n, cardsToCome)} % ` +
-        `(exact : ${pct(100 * hitProbability(n, 52 - 4 - sc.board.length, cardsToCome))}` +
+        `Règle du ${cardsToCome === 2 ? '4' : '2'} : environ ${calc(`${rule24(n, cardsToCome)} %`, howRule24(n, cardsToCome))} ` +
+        `(exact : ${calc(pct(100 * hitProbability(n, 52 - 4 - sc.board.length, cardsToCome)), howHit(n, sc.board.length, true, cardsToCome))}` +
         `${cardsToCome === 2 ? ' sur deux cartes, si tu vois la river' : ''}).`,
     };
   },
@@ -131,9 +141,9 @@ export const rule24Drill: Drill = {
       options,
       answer,
       explanation:
-        `${outs} × ${twoCards ? 4 : 2} = ${outs * (twoCards ? 4 : 2)} %` +
-        (corrected && twoCards && outs > 8 ? `, corrigé : − (${outs} − 8) = ${correct} %` : '') +
-        `. Valeur exacte : ${exact.toFixed(1)} %.`,
+        `${outs} × ${twoCards ? 4 : 2} = ${calc(`${outs * (twoCards ? 4 : 2)} %`, howRule24(outs, cardsToCome))}` +
+        (corrected && twoCards && outs > 8 ? `, corrigé : − (${outs} − 8) = ${calc(`${correct} %`, howRule24(outs, 2, true))}` : '') +
+        `. Valeur exacte : ${calc(`${exact.toFixed(1)} %`, howHit(outs, twoCards ? 3 : 4, false, cardsToCome))}.`,
     };
   },
 };
@@ -182,7 +192,8 @@ export const potOddsDrill: Drill = {
       explanation:
         `Tu paies ${bet} pour un pot final de ${totalPot} ` +
         `(${pot} + ${bet} adverse${callers ? ` + ${callers} × ${bet} déjà payés` : ''} + ${bet} de toi) : ` +
-        `${bet} / ${totalPot} = ${req.toFixed(1)} %. Cote : ${((totalPot - bet) / bet).toFixed(1)} contre 1.`,
+        `${bet} / ${totalPot} = ${calc(`${req.toFixed(1)} %`, howRequired(bet, totalPot))}. ` +
+        `Cote : ${calc(`${((totalPot - bet) / bet).toFixed(1)} contre 1`, howOdds(bet, totalPot))}.`,
     };
   },
 };
@@ -241,9 +252,9 @@ export const callFoldDrill: Drill = {
       ],
       answer: call ? 'call' : 'fold',
       explanation:
-        `${sc.outs.length} outs (${describeOuts(sc.outs)}), équité ${pct(eq * 100)}. ` +
-        `Il faut ${pct(req * 100)} (${bet} / ${pot + 2 * bet}). ` +
-        `EV du call : ${ev >= 0 ? '+' : ''}${Math.round(ev)} → ${call ? 'call rentable' : 'fold'}.`,
+        `${sc.outs.length} outs (${describeOuts(sc.outs)}), équité ${calc(pct(eq * 100), howEquityExact(sc.board.length))}. ` +
+        `Il faut ${calc(pct(req * 100), howRequired(bet, pot + 2 * bet))} (${bet} / ${pot + 2 * bet}). ` +
+        `EV du call : ${calc(`${ev >= 0 ? '+' : ''}${Math.round(ev)}`, howEV(eq, pot + 2 * bet, bet))} → ${call ? 'call rentable' : 'fold'}.`,
     };
   },
 };
@@ -298,7 +309,8 @@ export const preflopEquityDrill: Drill = {
       m = matchupOf(hero, villain);
       if (allowed.includes(m)) break;
     }
-    const eq = 100 * equity([hero, villain], [], 20000, rng).equity[0];
+    const ITERATIONS = 20000;
+    const eq = 100 * equity([hero, villain], [], ITERATIONS, rng).equity[0];
     const unit = level === 'debutant' ? 10 : 5;
     const correct = Math.min(100 - unit, Math.max(unit, Math.round(eq / unit) * unit));
     const { options, answer } = numericOptions(correct, unit, rng, pct, 0, 100);
@@ -310,12 +322,34 @@ export const preflopEquityDrill: Drill = {
       visual: { hero: s(hero), villain: s(villain) },
       options,
       answer,
-      explanation: `${classOf(hero[0], hero[1])} contre ${classOf(villain[0], villain[1])} : ${eq.toFixed(1)} %. Repère : ${MATCHUP_LABEL[m]}.`,
+      explanation:
+        `${classOf(hero[0], hero[1])} contre ${classOf(villain[0], villain[1])} : ` +
+        `${calc(`${eq.toFixed(1)} %`, howEquitySimulated(eq / 100, ITERATIONS))}. Repère : ${MATCHUP_LABEL[m]}.`,
     };
   },
 };
 
 // ---------------------------------------------------------------------------
+
+const RANK_CHARS = '23456789TJQKA';
+
+/** Détail du nombre de combinaisons restantes d'une main, vu les cartes visibles. */
+function howCombos(hc: string, dead: readonly Card[]): string {
+  const left = (rankChar: string) => 4 - dead.filter((c) => c >> 2 === RANK_CHARS.indexOf(rankChar)).length;
+  const n = combosOf(hc, dead).length;
+  if (isPair(hc)) {
+    const k = left(hc[0]);
+    return `Il reste ${k} ${hc[0]} sur 4 : ${k} × ${Math.max(0, k - 1)} / 2 = ${n} paire${n > 1 ? 's' : ''} possible${n > 1 ? 's' : ''} (6 sans carte visible).`;
+  }
+  const a = left(hc[0]);
+  const b = left(hc[1]);
+  const suited = combosOf(hc.slice(0, 2) + 's', dead).length;
+  return (
+    `Il reste ${a} ${hc[0]} et ${b} ${hc[1]} : ${a} × ${b} = ${a * b} façons de les associer, dont ${suited} de même couleur.
+` +
+    (isSuited(hc) ? `Assorties : ${n} (4 sans carte visible).` : `Dépareillées : ${a * b} − ${suited} = ${n} (12 sans carte visible).`)
+  );
+}
 
 export const combosDrill: Drill = {
   id: 'combos',
@@ -384,7 +418,7 @@ export const combosDrill: Drill = {
       options,
       answer,
       explanation:
-        targets.map((hc) => `${hc} : ${combosOf(hc, dead).length}/${comboCount(hc)}`).join(', ') +
+        targets.map((hc) => `${hc} : ${calc(`${combosOf(hc, dead).length}/${comboCount(hc)}`, howCombos(hc, dead))}`).join(', ') +
         ` → ${correct}. Chaque carte visible d'un rang retire des combinaisons (effet bloqueur) : ` +
         'une paire passe de 6 à 3 avec une carte vue, à 1 avec deux.',
     };
@@ -418,7 +452,7 @@ export const evDrill: Drill = {
       options,
       answer,
       explanation:
-        `EV = équité × pot final − mise = ${eqPct} % × ${pot + 2 * bet} − ${bet} = ${ev.toFixed(1)}. ` +
+        `EV = équité × pot final − mise = ${eqPct} % × ${pot + 2 * bet} − ${bet} = ${calc(ev.toFixed(1), howEV(eqPct / 100, pot + 2 * bet, bet))}. ` +
         (ev >= 0 ? 'Positif : le call gagne de l’argent à long terme (Sklansky).' : 'Négatif : le call perd de l’argent à long terme.'),
     };
   },

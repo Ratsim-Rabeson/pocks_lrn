@@ -6,7 +6,10 @@ import { loadPlayConfig } from '../../game/playConfig';
 import { Table, type Action } from '../../game/table';
 import { addToReview } from '../../training/srs';
 import { TERM_BY_ID } from '../../content/glossary';
+import { stripCalcs } from '../../training/explain';
+import { Calc } from '../components/Calc';
 import { CardRow, CardView } from '../components/CardView';
+import { useGlossary } from '../glossary';
 import { href } from '../router';
 import type { Settings } from '../settings';
 
@@ -36,6 +39,7 @@ export function PlayTable({ settings }: { settings: Settings }) {
   const [coachNotes, setCoachNotes] = useState<string[]>([]);
   const [session, setSession] = useState({ hands: 0, net: 0, mistakes: 0 });
   const startStack = cfg.stackBB * cfg.bigBlind;
+  const glossary = useGlossary();
 
   const startHand = useCallback(() => {
     if (cfg.botsRebuy) {
@@ -57,16 +61,16 @@ export function PlayTable({ settings }: { settings: Settings }) {
     if (table.handNumber === 0) startHand();
   }, [startHand, table]);
 
-  // Les bots jouent chacun leur tour.
+  // Les bots jouent chacun leur tour ; ils attendent tant que le lexique est ouvert.
   useEffect(() => {
-    if (table.handOver || table.toAct < 0 || table.toAct === HERO) return;
+    if (glossary.isOpen || table.handOver || table.toAct < 0 || table.toAct === HERO) return;
     const seat = table.toAct;
     const t = setTimeout(() => {
       table.act(decide(table, seat, profiles[seat]!));
       refresh();
     }, cfg.speed);
     return () => clearTimeout(t);
-  }, [version, table, profiles, cfg.speed]);
+  }, [version, table, profiles, cfg.speed, glossary.isOpen]);
 
   // Fin de main : bilan de session
   const lastCounted = useRef(0);
@@ -102,7 +106,7 @@ export function PlayTable({ settings }: { settings: Settings }) {
       const q = mistakeQuestion(table, HERO, advice, action.type);
       if (q) {
         addToReview(q);
-        setCoachNotes((n) => [...n, `${q.explanation} (ajouté aux révisions)`]);
+        setCoachNotes((n) => [...n, `${stripCalcs(q.explanation)} (ajouté aux révisions)`]);
         setSession((s) => ({ ...s, mistakes: s.mistakes + 1 }));
       }
     }
@@ -213,7 +217,9 @@ export function PlayTable({ settings }: { settings: Settings }) {
                 </b>{' '}
                 {term.term} : {term.definition}{' '}
                 {move.terms.slice(1).map((id) => TERM_BY_ID[id] && <span key={id}>{TERM_BY_ID[id].term} : {TERM_BY_ID[id].definition} </span>)}
-                <a href={href('vocab', term.id)}>Lexique →</a>
+                <button type="button" className="link-btn" onClick={() => glossary.open(term.id)}>
+                  Lexique →
+                </button>
               </div>
             )}
           </>
@@ -263,22 +269,33 @@ export function PlayTable({ settings }: { settings: Settings }) {
           {cfg.coach && advice && (
             <div className="coach">
               <span>
-                Équité ≈ <b>{Math.round(advice.equity * 100)} %</b> {basisText(advice)} ({advice.opponents} adv.)
+                Équité ≈{' '}
+                <Calc how={advice.how.equity}>
+                  <b>{Math.round(advice.equity * 100)} %</b>
+                </Calc>{' '}
+                {basisText(advice)} ({advice.opponents} adv.)
               </span>
               {advice.toCall > 0 && (
                 <span>
-                  Requis <b>{Math.round(advice.required * 100)} %</b>
+                  Requis{' '}
+                  <Calc how={advice.how.required}>
+                    <b>{Math.round(advice.required * 100)} %</b>
+                  </Calc>
                 </span>
               )}
               {table.street === 'preflop' ? (
                 <span>
-                  {advice.handClass} · top {Math.max(1, Math.round(advice.topPercent * 100))} % · Sklansky{' '}
-                  {advice.sklansky <= 8 ? advice.sklansky : '-'}
+                  {advice.handClass} ·{' '}
+                  <Calc how={advice.how.top}>top {Math.max(1, Math.round(advice.topPercent * 100))} %</Calc> ·{' '}
+                  <Calc how={advice.how.sklansky}>Sklansky {advice.sklansky <= 8 ? advice.sklansky : '-'}</Calc>
                 </span>
               ) : (
                 table.board.length < 5 && (
-                  <span title={advice.outsText}>
-                    Outs d’amélioration <b>{advice.outs}</b>
+                  <span>
+                    Outs d’amélioration{' '}
+                    <Calc how={advice.how.outs}>
+                      <b>{advice.outs}</b>
+                    </Calc>
                   </span>
                 )
               )}

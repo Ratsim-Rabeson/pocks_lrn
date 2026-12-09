@@ -37,6 +37,8 @@ Les explications restent des chaînes (`Question.explanation`), pour que les que
 - `parseCalcs(text)` renvoie des segments `{ text } | { value, how }`. Un balisage incomplet est laissé en texte.
 - `stripCalcs(text)` remplace chaque balise par sa valeur (texte simple).
 
+`src/training/calcTexts.ts` regroupe les textes de calcul partagés par les exercices et le coach : règle du 2/4, probabilité exacte de toucher, équité requise, cote, EV, équités (exacte, simulée, contre une range, du coach), % de range, part de range devant hero.
+
 ### Affichage
 
 - `src/ui/components/Calc.tsx` : la valeur, soulignée en pointillés, focusable (`tabIndex=0`, `aria-describedby`). Le tooltip (`role="tooltip"`) s'ouvre au survol, au focus clavier ou au toucher ; il se ferme à la sortie du survol, à la perte du focus, avec Échap, ou au toucher suivant (sur la valeur ou ailleurs). Position `fixed` calculée depuis la valeur : au-dessus, ou en dessous si la place manque, et décalé pour rester dans l'écran. Un seul tooltip ouvert à la fois.
@@ -55,7 +57,7 @@ Chaque tooltip donne la formule avec les vrais chiffres, puis une phrase de sens
 | Pot odds | % requis (`mise / pot final`), cote (`(pot final − mise) / mise`) |
 | Call ou fold | équité (calcul exact sur tous les tirages restants), % requis, EV (`équité × pot final − mise`) |
 | Équité préflop | équité (simulation de 20 000 boards) |
-| Combinatoire | total (somme des combos restants) |
+| Combinatoire | combos restants de chaque main (cartes restantes du rang, assorties ou non) |
 | EV | EV (sens d'une EV positive ou négative) |
 | Range d'ouverture | % de la range (`combos / 1326`) |
 | Range préflop adverse | % des mains (`combos / 1326`), combos restants après bloqueurs |
@@ -72,10 +74,12 @@ Coach en partie (JSX, composant `Calc` direct) :
 - Top X % : classement des 169 mains de départ (score de Chen, puis rareté).
 - Sklansky : rappel des groupes.
 
-`CoachAdvice` gagne `iterations` et `rangeWidths: { name: string; percent: number }[]` (vide préflop).
+`CoachAdvice` gagne `iterations`, `rangeWidths: { name: string; percent: number }[]` (vide préflop) et `how` (le texte du tooltip de chaque valeur affichée : `equity`, `required`, `outs`, `top`, `sklansky`).
 
 ## 3. Tests
 
 - `explain.test.ts` : `calc` / `parseCalcs` / `stripCalcs` (aller-retour, texte sans balise, balise incomplète).
+- `calcTexts.test.ts` : chiffres des formules sur des cas connus (9 outs au flop : 38/47 × 37/46, etc.).
+- `rangePlay.test.ts` : le coach donne la largeur de la range adverse, ses textes de calcul, et la question de révision qu'il crée contient des valeurs annotées.
 - `drills.test.ts` : pour chaque exercice et chaque niveau, l'explication ne garde aucun `{{`, `}}` ou `|` après `stripCalcs`, et les exercices chiffrés produisent au moins une valeur annotée.
 - Vérification dans le navigateur : modale depuis le menu en partie et en exercice, bots en pause, « Lexique → » sur le bon mot, tooltips au survol et au toucher (viewport mobile).

@@ -1,5 +1,5 @@
 import { Rng, cardToString, pick } from '../../engine/cards';
-import { ALL_CLASSES, HandClass, rangePercent, randomComboOf } from '../../engine/hands';
+import { ALL_CLASSES, HandClass, comboCount, randomComboOf } from '../../engine/hands';
 import {
   POSITIONS_6MAX,
   POSITION_NAMES_FR,
@@ -11,6 +11,8 @@ import {
   sklanskyTier,
 } from '../../content/ranges';
 import { numericOptions } from '../options';
+import { calc } from '../explain';
+import { howRangePercent } from '../calcTexts';
 import type { Drill } from '../types';
 
 const comboStrings = (hc: HandClass, rng: Rng) => randomComboOf(hc, rng).map(cardToString);
@@ -85,6 +87,7 @@ export const openRangeDrill: Drill = {
     }
     const open = inRange(pos, hc);
     const opensFrom = POSITIONS_6MAX.filter((p) => inRange(p, hc));
+    const combos = [...RFI_6MAX[pos]].reduce((n, h) => n + comboCount(h), 0);
     return {
       drillId: 'openrange',
       key: `openrange:${pos}:${hc}`,
@@ -104,7 +107,7 @@ export const openRangeDrill: Drill = {
       answer: open ? 'open' : 'fold',
       explanation:
         `${hc} ${open ? 'fait partie' : 'ne fait pas partie'} de la range ${pos} ` +
-        `(~${Math.round(rangePercent(RFI_6MAX[pos]) * 100)} % des mains). ` +
+        `(~${calc(`${Math.round((combos / 1326) * 100)} %`, howRangePercent(combos))} des mains). ` +
         (opensFrom.length ? `Ouverture à partir de : ${opensFrom.join(', ')}.` : 'Main à jeter de partout.'),
     };
   },

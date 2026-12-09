@@ -5,8 +5,10 @@ import { dueItems, recordOutcome } from '../../training/srs';
 import { recordAttempt } from '../../training/stats';
 import type { Question } from '../../training/types';
 import { CardRow } from '../components/CardView';
+import { RichText } from '../components/Calc';
 import { LessonCard } from '../components/LessonCard';
 import { RangeGrid } from '../components/RangeGrid';
+import { useGlossary } from '../glossary';
 import { href } from '../router';
 import type { Settings } from '../settings';
 
@@ -55,6 +57,7 @@ export function DrillSession({ drillId, review, settings }: Props) {
   const [streak, setStreak] = useState(0);
   const [now, setNow] = useState(Date.now());
   const startRef = useRef(Date.now());
+  const glossary = useGlossary();
 
   useEffect(() => {
     if (!started) return;
@@ -116,7 +119,8 @@ export function DrillSession({ drillId, review, settings }: Props) {
   // Clavier (PC) : 1-5 pour répondre, Entrée pour continuer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!question) return;
+      // Le lexique ouvert en modale garde le clavier (recherche).
+      if (!question || glossary.isOpen) return;
       if (answered && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         next();
@@ -127,7 +131,7 @@ export function DrillSession({ drillId, review, settings }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [question, answered, next, submit]);
+  }, [question, answered, next, submit, glossary.isOpen]);
 
   if (review && reviewQueue.length === 0) {
     return (
@@ -175,7 +179,7 @@ export function DrillSession({ drillId, review, settings }: Props) {
             <ul className="miss-list">
               {misses.map((m, i) => (
                 <li key={i}>
-                  <strong>{DRILL_BY_ID[m.question.drillId]?.title}</strong> : {m.question.explanation}
+                  <strong>{DRILL_BY_ID[m.question.drillId]?.title}</strong> : <RichText text={m.question.explanation} />
                 </li>
               ))}
             </ul>
@@ -269,7 +273,9 @@ export function DrillSession({ drillId, review, settings }: Props) {
           <strong>
             {answered.correct ? 'Juste' : answered.chosen === null ? 'Temps écoulé' : 'Raté'} · {(answered.ms / 1000).toFixed(1)} s
           </strong>
-          <p>{question.explanation}</p>
+          <p>
+            <RichText text={question.explanation} />
+          </p>
           {v?.ranges
             ?.filter((r) => r.reveal === 'after')
             .map((r) => <RangeGrid key={r.label} range={r} />)}

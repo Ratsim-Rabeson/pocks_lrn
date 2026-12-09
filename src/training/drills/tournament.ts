@@ -1,6 +1,7 @@
 import { pick, randInt } from '../../engine/cards';
 import { mRatio, mZone } from '../../engine/odds';
 import { numericOptions } from '../options';
+import { calc } from '../explain';
 import type { Drill } from '../types';
 
 const LEVELS_STRUCT: [number, number, number][] = [
@@ -59,7 +60,14 @@ export const mRatioDrill: Drill = {
       options,
       answer,
       explanation:
-        `M = ${stack} / (${sb} + ${bb}${anteTotal ? ` + ${anteTotal}` : ''}) = ${m.toFixed(1)} → ` + ZONE_ADVICE[mZone(m)],
+        `M = ${stack} / (${sb} + ${bb}${anteTotal ? ` + ${anteTotal}` : ''}) = ` +
+        calc(
+          m.toFixed(1),
+          `M = ton tapis / coût d’un tour de table (petite blinde + grosse blinde${anteTotal ? ` + ${ante} d’ante × ${players} joueurs` : ''}).\n` +
+            `${stack} / ${cost} = ${m.toFixed(1)} : le nombre de tours que tu peux payer sans jouer un coup.`,
+        ) +
+        ' → ' +
+        ZONE_ADVICE[mZone(m)],
     };
   },
 };

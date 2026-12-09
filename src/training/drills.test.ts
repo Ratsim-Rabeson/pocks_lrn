@@ -6,6 +6,7 @@ import { DRILLS, DRILL_BY_ID } from './drills';
 import { decide } from './drills/ranges';
 import { LEVELS } from './types';
 import { dueItems, loadQueue, recordOutcome } from './srs';
+import { parseCalcs, stripCalcs } from './explain';
 
 describe('exercices', () => {
   for (const drill of DRILLS) {
@@ -22,6 +23,28 @@ describe('exercices', () => {
           expect(q.explanation.length).toBeGreaterThan(10);
           // la question doit être sérialisable pour la révision
           expect(JSON.parse(JSON.stringify(q))).toEqual(q);
+        }
+      });
+    }
+  }
+});
+
+describe('valeurs annotées des corrections', () => {
+  // Exercices chiffrés : leur correction doit expliquer au moins un calcul en tooltip.
+  const annotated = (id: string, level: string) =>
+    ['outs', 'rule24', 'potodds', 'callfold', 'pfequity', 'ev', 'openrange', 'rangenarrow', 'rangedecision', 'mratio'].includes(id) ||
+    (['combos', 'rangepreflop'].includes(id) && level !== 'debutant');
+
+  for (const drill of DRILLS) {
+    for (const level of LEVELS) {
+      it(`${drill.id} / ${level} : balisage valide`, () => {
+        const rng = seededRng(7);
+        for (let i = 0; i < 10; i++) {
+          const q = drill.generate(level, rng);
+          const plain = stripCalcs(q.explanation);
+          expect(plain).not.toMatch(/\{\{|\}\}|\|/);
+          const values = parseCalcs(q.explanation).filter((s) => 'value' in s);
+          if (annotated(drill.id, level)) expect(values.length).toBeGreaterThan(0);
         }
       });
     }

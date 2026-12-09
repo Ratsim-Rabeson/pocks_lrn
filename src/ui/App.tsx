@@ -1,6 +1,7 @@
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { href, useRoute } from './router';
 import { useSettings } from './settings';
+import { GlossaryProvider, useGlossary } from './glossary';
 import { Home } from './screens/Home';
 import { DrillSession } from './screens/DrillSession';
 import { StatsScreen } from './screens/StatsScreen';
@@ -43,21 +44,33 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <a href={href()} className="brand">
-          POCKs<span>_LRN</span>
-        </a>
-        <nav>
-          <a href={href()}>Exercices</a>
-          <a href={href('play')}>Jouer</a>
-          <a href={href('stats')}>Stats</a>
-          <a href={href('lessons')}>Fiches</a>
-          <a href={href('vocab')}>Lexique</a>
-          <a href={href('settings')} aria-label="Réglages">⚙</a>
-        </nav>
-      </header>
-      <main>{screen}</main>
-    </div>
+    <GlossaryProvider>
+      <div className="app">
+        <header className="topbar">
+          <a href={href()} className="brand">
+            POCKs<span>_LRN</span>
+          </a>
+          <nav>
+            <a href={href()}>Exercices</a>
+            <a href={href('play')}>Jouer</a>
+            <a href={href('stats')}>Stats</a>
+            <a href={href('lessons')}>Fiches</a>
+            <GlossaryNavButton />
+            <a href={href('settings')} aria-label="Réglages">⚙</a>
+          </nav>
+        </header>
+        <main>{screen}</main>
+      </div>
+    </GlossaryProvider>
+  );
+}
+
+/** Le lexique s'ouvre en modale sur tous les écrans : on peut le lire en pleine partie. */
+function GlossaryNavButton() {
+  const glossary = useGlossary();
+  return (
+    <button type="button" onClick={() => glossary.open()}>
+      Lexique
+    </button>
   );
 }

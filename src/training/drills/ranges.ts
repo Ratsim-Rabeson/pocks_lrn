@@ -19,6 +19,8 @@ import {
 } from '../../engine/rangeRead';
 import { PREMIUM, RANGE_SCENARIOS, RangeScenario } from '../../content/rangeScenarios';
 import { numericOptions, pct } from '../options';
+import { calc } from '../explain';
+import { howEquityVsRange, howRangePercent, howRequired, howShareAhead } from '../calcTexts';
 import type { Drill, Level, Option, RangeVisual } from '../types';
 
 const s = (cs: readonly Card[]) => cs.map(cardToString);
@@ -59,6 +61,22 @@ const ACTION_TAKEAWAY: Record<VillainAction, string> = {
   check: 'Un check renonce à la valeur : surtout des paires faibles, des tirages et de l’air.',
 };
 
+/** Ce que garde chaque action (flop et turn), pour expliquer le décompte des combos restants. */
+const KEEP_TEXT: Record<VillainAction, string> = {
+  bet: 'une mise garde les mains fortes, les top paires et les tirages',
+  checkcall: 'un check-call garde les top paires, les paires faibles et les tirages',
+  check: 'un check garde les paires faibles, les tirages et l’air',
+};
+
+function howNarrow(pre: number, actions: VillainAction[], kept: number): string {
+  const streets = ['Flop', 'Turn'];
+  return (
+    `Sa range préflop sans les cartes visibles : ${pre} combos.\n` +
+    actions.map((a, i) => `${streets[i]} : ${KEEP_TEXT[a]}.`).join('\n') +
+    `\nIl en reste ${kept}.`
+  );
+}
+
 // ---------------------------------------------------------------------------
 // 1. Range préflop
 // ---------------------------------------------------------------------------
@@ -88,7 +106,8 @@ function preflopBlockers(level: Level, rng: Rng) {
     options,
     answer,
     explanation:
-      `Sans tes cartes : ${before} combos. Tes cartes en retirent ${before - after}, il en reste ${after} (${detail}). ` +
+      `Sans tes cartes : ${before} combos. Tes cartes en retirent ${before - after}, il en reste ` +
+      `${calc(String(after), `${before} − ${before - after} = ${after}. Chaque carte que tu tiens retire les combos adverses qui l’utilisent.`)} (${detail}). ` +
       `Tenir un as ou un roi rend ses mains premium moins probables : c’est l’effet « blocker ».`,
   };
 }
@@ -137,7 +156,7 @@ export const rangePreflopDrill: Drill = {
       visual: { info, ranges },
       options,
       answer,
-      explanation: `Environ ${correct} % des mains (${combos} combinaisons sur 1326). ${sc.takeaway}`,
+      explanation: `Environ ${calc(`${correct} %`, howRangePercent(combos))} des mains (${combos} combinaisons sur 1326). ${sc.takeaway}`,
     };
   },
 };
@@ -183,7 +202,9 @@ export const rangeNarrowDrill: Drill = {
         scenarioRange(sc, 'before'),
         combosRange(`Après ses actions : ${kept.length} combos`, kept, 'after'),
       ];
-      const summary = `Il lui reste ${kept.length} combos : ${breakdownText(kept, board)}. ${ACTION_TAKEAWAY[lastAction]}`;
+      const summary =
+        `Il lui reste ${calc(String(kept.length), howNarrow(pre.length, actions, kept.length))} combos : ` +
+        `${breakdownText(kept, board)}. ${ACTION_TAKEAWAY[lastAction]}`;
 
       if (level === 'debutant') {
         const b = tierBreakdown(kept, board);
@@ -215,7 +236,7 @@ export const rangeNarrowDrill: Drill = {
         visual: { hero: s(hero!), board: s(board), info, ranges },
         options,
         answer,
-        explanation: `${summary} ${ahead} combos sur ${kept.length} te battent (${Math.round(share * 100)} %).`,
+        explanation: `${summary} ${ahead} combos sur ${kept.length} te battent (${calc(`${Math.round(share * 100)} %`, howShareAhead(ahead, kept.length))}).`,
       };
     }
   },
@@ -322,7 +343,8 @@ export const rangeDecisionDrill: Drill = {
         answer,
         explanation:
           `Sa range de mise : ${kept.length} combos (${breakdownText(kept, board)}). ` +
-          `Ton équité contre elle : ${(eq * 100).toFixed(1)} %. Il te faut ${(req * 100).toFixed(1)} % ` +
+          `Ton équité contre elle : ${calc(`${(eq * 100).toFixed(1)} %`, howEquityVsRange(kept.length, board.length))}. ` +
+          `Il te faut ${calc(`${(req * 100).toFixed(1)} %`, howRequired(bet, pot + 2 * bet))} ` +
           `(${bet} à payer pour un pot final de ${pot + 2 * bet}). ${DECISION_LABELS[answer]} : ${why}`,
       };
     }
