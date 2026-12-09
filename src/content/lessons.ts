@@ -134,6 +134,53 @@ export const LESSONS: Record<string, Lesson> = {
     ],
     source: 'Daniel Negreanu : la lecture du board est la première étape de la lecture de mains.',
   },
+  rangepreflop: {
+    id: 'rangepreflop',
+    title: 'Penser en ranges, pas en mains',
+    points: [
+      'Ne cherche pas « sa » main : liste toutes les mains qu’il jouerait ainsi. C’est sa range.',
+      'Position : UTG ouvre ~15 % des mains, le bouton ~45 %. Plus il parle tard, plus sa range est large.',
+      'Un 3-bet est polarisé (premium + quelques bluffs assortis). Un simple call est plafonné : il aurait relancé AA, KK ou AK.',
+      'Blockers : chaque carte que tu tiens retire des combos de sa range. Avec A-K, il ne reste que 3 combos de AA au lieu de 6.',
+    ],
+    source: 'Phil Galfond (raisonner en ranges plutôt qu’en mains précises) ; ranges inspirées des solvers (PioSOLVER, GTO Wizard).',
+    styles: {
+      gto: 'Prends les ranges du tableau comme point de départ, adversaire inconnu.',
+      exploit: 'Joueur loisir : il paie trop et relance peu, donc ses calls sont plus larges et ses relances plus fortes que la normale.',
+    },
+  },
+  rangenarrow: {
+    id: 'rangenarrow',
+    title: 'Rétrécir la range rue par rue',
+    points: [
+      'Pars de sa range préflop, puis retire à chaque action les mains qui n’auraient pas joué ainsi.',
+      'Grosse mise ou relance : range polarisée, avec des mains fortes, des top paires et des tirages (semi-bluffs).',
+      'Check-call : range plafonnée, avec des paires moyennes et des tirages. Ses mains fortes auraient souvent relancé.',
+      'Check : il renonce à la valeur, donc surtout des paires faibles, des tirages et de l’air.',
+      'Compte en combos : 6 par paire, 4 par main assortie, 12 par main dépareillée, moins les cartes visibles.',
+    ],
+    source: 'Matthew Janda, Applications of No-Limit Hold’em ; Ed Miller, lecture de mains par élimination.',
+    styles: {
+      gto: 'Un joueur équilibré mélange bluffs et valeur dans chaque ligne : sa range de mise n’est jamais 100 % fort.',
+      exploit: 'Joueur passif qui mise gros : retire presque tous les bluffs de sa range. Maniaque : ajoutes-en beaucoup.',
+    },
+  },
+  rangedecision: {
+    id: 'rangedecision',
+    title: 'Décider contre sa range',
+    points: [
+      'Ta main ne joue pas contre une main précise mais contre toute sa range : compte la part qui te bat.',
+      'Équité contre sa range < équité requise par les pot odds : jette. Au-dessus : paie.',
+      'Relance pour la valeur quand tu bats l’essentiel de sa range de mise (règle simplifiée de l’appli : 65 % d’équité ou plus).',
+      'À la river, ses bluffs naturels sont ses tirages ratés : couleur ou quinte qui ne sont pas rentrées.',
+      'Modèle simplifié : boards sans paire, une seule taille de mise par action, pas de fréquences mixtes.',
+    ],
+    source: 'Théorème fondamental de David Sklansky appliqué aux ranges ; Matthew Janda, Applications of No-Limit Hold’em.',
+    styles: {
+      gto: 'Défends assez souvent (fréquence minimale de défense) pour que ses bluffs ne soient pas automatiquement rentables.',
+      exploit: 'S’il ne bluffe jamais à la river, jette plus souvent que le calcul ; s’il bluffe trop, paie plus léger.',
+    },
+  },
   mratio: {
     id: 'mratio',
     title: 'Le ratio M de Harrington',

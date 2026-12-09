@@ -6,6 +6,7 @@ import { recordAttempt } from '../../training/stats';
 import type { Question } from '../../training/types';
 import { CardRow } from '../components/CardView';
 import { LessonCard } from '../components/LessonCard';
+import { RangeGrid } from '../components/RangeGrid';
 import { href } from '../router';
 import type { Settings } from '../settings';
 
@@ -101,13 +102,16 @@ export function DrillSession({ drillId, review, settings }: Props) {
     if (question && !answered && limit && elapsed >= limit) submit(null);
   }, [elapsed, limit, question, answered, submit]);
 
+  // Une range révélée après la réponse se lit : pas d'enchaînement automatique dans ce cas.
+  const revealsRange = !!question?.visual?.ranges?.some((r) => r.reveal === 'after');
+
   // Bonne réponse : on enchaîne vite pour travailler le réflexe.
   useEffect(() => {
-    if (answered?.correct) {
+    if (answered?.correct && !revealsRange) {
       const t = setTimeout(next, 900);
       return () => clearTimeout(t);
     }
-  }, [answered, next]);
+  }, [answered, next, revealsRange]);
 
   // Clavier (PC) : 1-5 pour répondre, Entrée pour continuer.
   useEffect(() => {
@@ -210,7 +214,7 @@ export function DrillSession({ drillId, review, settings }: Props) {
         </div>
       )}
 
-      <div className="felt">
+      <div className={`felt${v?.ranges?.some((r) => r.reveal === 'before') ? ' felt-with-range' : ''}`}>
         {v?.villain && (
           <div className="felt-row">
             <span className="felt-label">Adversaire</span>
@@ -232,13 +236,16 @@ export function DrillSession({ drillId, review, settings }: Props) {
         {v?.info && (
           <div className="chips">
             {v.info.map(([k, val]) => (
-              <span key={k} className="chip">
+              <span key={k} className={val.length > 14 ? 'chip chip-long' : 'chip'}>
                 <small>{k}</small>
                 <b>{val}</b>
               </span>
             ))}
           </div>
         )}
+        {v?.ranges
+          ?.filter((r) => r.reveal === 'before')
+          .map((r) => <RangeGrid key={r.label} range={r} />)}
       </div>
 
       <p className="prompt">{question.prompt}</p>
@@ -263,7 +270,10 @@ export function DrillSession({ drillId, review, settings }: Props) {
             {answered.correct ? 'Juste' : answered.chosen === null ? 'Temps écoulé' : 'Raté'} · {(answered.ms / 1000).toFixed(1)} s
           </strong>
           <p>{question.explanation}</p>
-          {!answered.correct && (
+          {v?.ranges
+            ?.filter((r) => r.reveal === 'after')
+            .map((r) => <RangeGrid key={r.label} range={r} />)}
+          {(!answered.correct || revealsRange) && (
             <button className="btn btn-primary" onClick={next}>
               Suivant (Entrée)
             </button>

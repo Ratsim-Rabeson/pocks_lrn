@@ -1,6 +1,7 @@
 import type { Drill } from '../types';
 import { callFoldDrill, combosDrill, evDrill, outsDrill, potOddsDrill, preflopEquityDrill, rule24Drill } from './math';
 import { openRangeDrill, sklanskyDrill } from './memory';
+import { rangeDecisionDrill, rangeNarrowDrill, rangePreflopDrill } from './ranges';
 import { showdownDrill } from './reading';
 import { mRatioDrill } from './tournament';
 import { vocabDrill } from './vocab';
@@ -17,6 +18,9 @@ export const DRILLS: Drill[] = [
   sklanskyDrill,
   openRangeDrill,
   showdownDrill,
+  rangePreflopDrill,
+  rangeNarrowDrill,
+  rangeDecisionDrill,
   mRatioDrill,
   vocabDrill,
 ];

@@ -370,6 +370,73 @@ h3 {
   font-size: 1.15rem;
   color: var(--gold);
 }
+.chip-long b {
+  font-size: 0.9rem;
+}
+.range {
+  margin: 0;
+  width: 100%;
+  max-width: 360px;
+}
+.felt .range {
+  max-width: 230px;
+}
+@media (min-width: 640px) {
+  .felt.felt-with-range {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+  }
+  .felt.felt-with-range > * {
+    grid-column: 1;
+    justify-self: center;
+  }
+  .felt.felt-with-range > .range {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    width: 250px;
+    max-width: none;
+  }
+}
+.range figcaption {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+  margin-bottom: 4px;
+}
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 1px;
+}
+.range-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(0.45rem, 2.1vw, 0.62rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.35);
+}
+.range-cell.on {
+  background: var(--gold);
+  color: #3a2c0c;
+}
+.range-cell.on:not(.strong) {
+  background: rgba(232, 194, 107, 0.55);
+  color: #fff;
+}
+.feedback .range {
+  margin: 10px auto 12px;
+}
+.feedback .range figcaption {
+  color: var(--muted);
+}
 .prompt {
   font-size: 1.15rem;
   font-weight: 700;

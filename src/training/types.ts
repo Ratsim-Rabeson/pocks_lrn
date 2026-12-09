@@ -9,6 +9,14 @@ export const LEVEL_NAMES: Record<Level, string> = {
   avance: 'Avancé',
 };
 
+/** Une range affichée en grille 13x13 : part de chaque classe encore présente (0..1). */
+export interface RangeVisual {
+  label: string;
+  weights: Record<string, number>;
+  /** 'after' : la grille n'apparaît qu'une fois la réponse donnée (sinon elle la trahirait). */
+  reveal: 'before' | 'after';
+}
+
 /** Données affichées par la table visuelle d'une question (cartes en texte "As"). */
 export interface QuestionVisual {
   hero?: string[];
@@ -16,6 +24,7 @@ export interface QuestionVisual {
   board?: string[];
   /** Libellés/valeurs affichés en pastilles (pot, mise, position...). */
   info?: [string, string][];
+  ranges?: RangeVisual[];
 }
 
 export interface Option {
