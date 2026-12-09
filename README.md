@@ -8,9 +8,9 @@ C'est une **PWA** : elle s'installe sur téléphone et PC depuis le navigateur e
 
 | Partie | Contenu |
 | --- | --- |
-| Moteur (`src/engine`) | Cartes, évaluateur 5-7 cartes, équité exacte (postflop) et Monte Carlo (préflop), outs, cotes, ratio M, 169 classes de mains, lecteur de ranges, formule de Chen |
-| Exercices (`src/training`) | 11 exercices chronométrés à 3 niveaux, session mixte, répétition espacée (Leitner), statistiques par jour, exercice et niveau |
-| Contenu (`src/content`) | Fiches avec sources (Sklansky, Harrington, Negreanu, solvers…), groupes de Sklansky, ranges d'ouverture 6-max, références par époque |
+| Moteur (`src/engine`) | Cartes, évaluateur 5-7 cartes, équité exacte (postflop) et Monte Carlo (préflop), outs, cotes, ratio M, 169 classes de mains, lecteur de ranges, formule de Chen, lecture de range adverse (catégories de mains, rétrécissement selon l’action, équité contre une range) |
+| Exercices (`src/training`) | 14 exercices chronométrés à 3 niveaux (dont 3 de lecture de range : range préflop, rétrécir la range, décider contre une range), session mixte, répétition espacée (Leitner), statistiques par jour, exercice et niveau |
+| Contenu (`src/content`) | Fiches avec sources (Sklansky, Harrington, Negreanu, Galfond, Janda, solvers…), groupes de Sklansky, ranges d'ouverture 6-max, situations préflop pour la lecture de range (ouverture, défense de BB, 3-bet, flat), références par époque |
 | Jeu (`src/game`) | Moteur de table complet (blindes, antes, relance minimale, tapis, pots annexes), bots en 4 styles (serré-agressif, large-passif, maniaque, équilibré) et 3 niveaux, coach en direct, erreurs envoyées en révision |
 | Interface (`src/ui`) | React, mobile d'abord, jeu à 4 couleurs, raccourcis clavier (1-5, Entrée) |
 

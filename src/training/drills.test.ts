@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { seededRng } from '../engine/cards';
-import { DRILLS } from './drills';
+import { parseCard, seededRng } from '../engine/cards';
+import { VillainAction, narrow, rangeCombos, tierBreakdown } from '../engine/rangeRead';
+import { PREMIUM, SCENARIO_BY_ID } from '../content/rangeScenarios';
+import { DRILLS, DRILL_BY_ID } from './drills';
+import { decide } from './drills/ranges';
 import { LEVELS } from './types';
 import { dueItems, loadQueue, recordOutcome } from './srs';
 
@@ -36,5 +39,74 @@ describe('répétition espacée', () => {
     expect(dueItems(undefined, t0 + 2 * 86400000).length).toBe(1);
     for (let i = 0; i < 10; i++) recordOutcome(q, 'correct', t0);
     expect(loadQueue().length).toBe(0);
+  });
+});
+
+describe('lecture de range', () => {
+  const ids = ['rangepreflop', 'rangenarrow', 'rangedecision'];
+
+  it('les trois exercices sont enregistrés', () => {
+    for (const id of ids) expect(DRILL_BY_ID[id]).toBeDefined();
+  });
+
+  it('décide jeter / payer / relancer selon équité et prix', () => {
+    expect(decide(0.2, 0.25, true)).toBe('fold');
+    expect(decide(0.4, 0.25, true)).toBe('call');
+    expect(decide(0.7, 0.25, true)).toBe('raise');
+    expect(decide(0.7, 0.25, false)).toBe('call');
+    // il faut au moins le prix demandé pour relancer
+    expect(decide(0.66, 0.7, true)).toBe('fold');
+  });
+
+  it('débutant préflop : une seule des mains proposées est dans sa range', () => {
+    const rng = seededRng(7);
+    for (let i = 0; i < 30; i++) {
+      const q = DRILL_BY_ID.rangepreflop.generate('debutant', rng);
+      const sc = SCENARIO_BY_ID[q.key.split(':')[1]];
+      const inRange = q.options.filter((o) => sc.range.has(o.value));
+      expect(inRange.map((o) => o.value)).toEqual([q.answer]);
+    }
+  });
+
+  it('avancé préflop : la réponse tient compte des cartes de hero', () => {
+    const rng = seededRng(11);
+    for (let i = 0; i < 30; i++) {
+      const q = DRILL_BY_ID.rangepreflop.generate('avance', rng);
+      const sc = SCENARIO_BY_ID[q.key.split(':')[1]];
+      const hero = q.visual!.hero!.map(parseCard);
+      const value = [...PREMIUM].filter((hc) => sc.range.has(hc));
+      expect(q.answer).toBe(String(rangeCombos(value, hero).length));
+    }
+  });
+
+  it('débutant rétrécir : la réponse est la catégorie la plus fournie', () => {
+    const rng = seededRng(5);
+    for (let i = 0; i < 20; i++) {
+      const q = DRILL_BY_ID.rangenarrow.generate('debutant', rng);
+      const [, scId, action] = q.key.split(':');
+      const board = q.visual!.board!.map(parseCard);
+      const kept = narrow(rangeCombos(SCENARIO_BY_ID[scId].range, board), board, action as VillainAction);
+      const b = tierBreakdown(kept, board);
+      const best = (Object.keys(b) as (keyof typeof b)[]).reduce((x, y) => (b[y] > b[x] ? y : x));
+      expect(q.answer).toBe(best);
+    }
+  });
+
+  it('les grilles de range ont des poids entre 0 et 1', () => {
+    const rng = seededRng(9);
+    for (const id of ids) {
+      for (const level of LEVELS) {
+        const q = DRILL_BY_ID[id].generate(level, rng);
+        expect(q.visual?.ranges?.length).toBeGreaterThan(0);
+        for (const r of q.visual!.ranges!) {
+          const w = Object.values(r.weights);
+          expect(w.length).toBeGreaterThan(0);
+          for (const x of w) {
+            expect(x).toBeGreaterThan(0);
+            expect(x).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
   });
 });
