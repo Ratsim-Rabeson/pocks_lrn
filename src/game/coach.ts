@@ -1,13 +1,16 @@
 import { cardToString } from '../engine/cards';
-import { equityVsRandom } from '../engine/equity';
+import { equityVsRandom, equityVsRanges } from '../engine/equity';
 import { HAND_PERCENTILE, classOf } from '../engine/hands';
 import { describeOuts, improvementOuts, rule24 } from '../engine/odds';
 import { sklanskyGroup } from '../content/ranges';
 import type { Question } from '../training/types';
+import { estimateRange } from './rangeModel';
 import type { ActionType, Table } from './table';
 
 export interface CoachAdvice {
   equity: number;
+  /** Base du calcul d'équité : mains aléatoires (préflop) ou ranges estimées des adversaires (postflop). */
+  basis: 'random' | 'ranges';
   opponents: number;
   toCall: number;
   pot: number;
@@ -20,12 +23,20 @@ export interface CoachAdvice {
   verdict: string;
 }
 
-/** Analyse la situation du joueur humain (équité contre des mains aléatoires : estimation prudente). */
+/**
+ * Analyse la situation du joueur humain. Préflop : équité contre des mains aléatoires.
+ * Après le flop : contre la range estimée de chaque adversaire d'après la ligne qu'il a jouée.
+ */
 export function adviseFor(table: Table, seat: number, iterations = 2000): CoachAdvice {
   const p = table.players[seat];
   const legal = table.legalActions(seat);
-  const opponents = table.inHand().length - 1;
-  const equity = equityVsRandom(p.hole, table.board, opponents, iterations);
+  const others = table.inHand().filter((o) => o.seat !== seat);
+  const opponents = others.length;
+  const basis = table.street === 'preflop' ? 'random' : 'ranges';
+  const equity =
+    basis === 'ranges'
+      ? equityVsRanges(p.hole, table.board, others.map((o) => estimateRange(table, o.seat)), iterations)
+      : equityVsRandom(p.hole, table.board, opponents, iterations);
   const pot = table.pot;
   const required = legal.toCall > 0 ? legal.toCall / (pot + legal.toCall) : 0;
   const outsCards = table.board.length >= 3 && table.board.length <= 4 ? improvementOuts(p.hole, table.board) : [];
@@ -54,6 +65,7 @@ export function adviseFor(table: Table, seat: number, iterations = 2000): CoachA
   }
   return {
     equity,
+    basis,
     opponents,
     toCall: legal.toCall,
     pot,
@@ -97,8 +109,14 @@ export function mistakeQuestion(table: Table, seat: number, advice: CoachAdvice,
     ],
     answer: good,
     explanation:
-      `Équité estimée ${Math.round(advice.equity * 100)} % contre des mains aléatoires, il fallait ${Math.round(advice.required * 100)} %.` +
+      `Équité estimée ${Math.round(advice.equity * 100)} % ${basisText(advice)}, il fallait ${Math.round(advice.required * 100)} %.` +
       (advice.outs && table.board.length < 5 ? ` ${advice.outs} outs d’amélioration (≈ ${rule24(advice.outs, cardsToCome as 1 | 2)} %).` : '') +
       ` → ${good === 'call' ? 'call' : 'fold'}.`,
   };
+}
+
+/** « contre sa range estimée », « contre leurs ranges estimées » ou « contre des mains aléatoires ». */
+export function basisText(advice: Pick<CoachAdvice, 'basis' | 'opponents'>): string {
+  if (advice.basis === 'random') return 'contre des mains aléatoires';
+  return advice.opponents > 1 ? 'contre leurs ranges estimées' : 'contre sa range estimée';
 }

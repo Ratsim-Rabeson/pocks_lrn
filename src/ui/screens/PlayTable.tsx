@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cardToString, parseCards } from '../../engine/cards';
 import { STYLE_NAMES_FR, decide, type BotProfile, type BotStyle } from '../../game/bots';
-import { adviseFor, mistakeQuestion } from '../../game/coach';
+import { adviseFor, basisText, mistakeQuestion } from '../../game/coach';
 import { loadPlayConfig } from '../../game/playConfig';
 import { Table, type Action } from '../../game/table';
 import { addToReview } from '../../training/srs';
@@ -263,7 +263,7 @@ export function PlayTable({ settings }: { settings: Settings }) {
           {cfg.coach && advice && (
             <div className="coach">
               <span>
-                Équité ≈ <b>{Math.round(advice.equity * 100)} %</b> ({advice.opponents} adv.)
+                Équité ≈ <b>{Math.round(advice.equity * 100)} %</b> {basisText(advice)} ({advice.opponents} adv.)
               </span>
               {advice.toCall > 0 && (
                 <span>

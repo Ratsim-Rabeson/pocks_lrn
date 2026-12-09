@@ -20,7 +20,7 @@ export function PlaySetup() {
   return (
     <div className="panel">
       <h2>Jeu libre</h2>
-      <p>Une table entièrement paramétrable contre des adversaires virtuels. Le coach peut afficher outs, pot odds et équité au moment de décider.</p>
+      <p>Une table entièrement paramétrable contre des adversaires virtuels. Le coach peut afficher outs, pot odds et équité au moment de décider ; après le flop, l’équité est calculée contre la range estimée de chaque adversaire.</p>
       <div className="form-grid">
         <label className="field">
           <span>Joueurs à la table</span>
@@ -74,9 +74,9 @@ export function PlaySetup() {
         <label className="field">
           <span>Niveau des adversaires</span>
           <select value={c.botLevel} onChange={(e) => set('botLevel', Number(e.target.value) as 1 | 2 | 3)}>
-            <option value={1}>1 : débutants</option>
-            <option value={2}>2 : réguliers</option>
-            <option value={3}>3 : solides</option>
+            <option value={1}>1 : débutants (jouent leurs cartes)</option>
+            <option value={2}>2 : réguliers (lisent ta range préflop)</option>
+            <option value={3}>3 : solides (suivent ta range à chaque tour)</option>
           </select>
         </label>
         <label className="field">

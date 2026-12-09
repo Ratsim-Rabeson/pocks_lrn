@@ -22,6 +22,8 @@ export interface Action {
 export interface Move {
   seat: number;
   street: Street;
+  /** Type normalisé (un tapis devient bet, raise ou call). */
+  type: Exclude<ActionType, 'allin'>;
   label: string;
   terms: string[];
   amount?: number;
@@ -109,8 +111,9 @@ export class Table {
   result: HandResult | null = null;
   /** Coups de la main en cours, dans l'ordre. */
   moves: Move[] = [];
-  private sbSeat = -1;
-  private bbSeat = -1;
+  /** Sièges des blindes de la main en cours. */
+  sbSeat = -1;
+  bbSeat = -1;
   /** Nombre de mises/relances sur le tour (préflop : la grosse blinde compte pour 1). */
   private streetRaises = 0;
   private callsSinceRaise = 0;
@@ -492,7 +495,7 @@ export class Table {
       label = type === 'call' ? `${label} (tapis)` : `Tapis : ${label}`;
       terms.push('shove');
     }
-    return { seat, street, label, terms, amount };
+    return { seat, street, type: type as Move['type'], label, terms, amount };
   }
 
   streetName(): string {

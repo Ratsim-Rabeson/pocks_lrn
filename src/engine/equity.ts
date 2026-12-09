@@ -94,6 +94,104 @@ export function equity(hands: readonly Card[][], board: readonly Card[] = [], it
   return equityMonteCarlo(hands, board, iterations, rng);
 }
 
+/** Range pondérée : chaque combo a un poids (0..1) proportionnel à sa probabilité. */
+export interface WeightedRange {
+  combos: Card[][];
+  weights: number[];
+}
+
+/**
+ * Équité de hero contre une range pondérée par adversaire (Monte-Carlo, préflop comme postflop).
+ * À chaque tirage : un combo par adversaire selon son poids, sans conflit de cartes, puis la fin du board.
+ */
+export function equityVsRanges(
+  hero: readonly Card[],
+  board: readonly Card[],
+  ranges: readonly WeightedRange[],
+  iterations = 1500,
+  rng: Rng = defaultRng,
+): number {
+  const base = new Uint8Array(52);
+  for (const c of [...hero, ...board]) base[c] = 1;
+  const prepared = ranges
+    .map((r) => {
+      const combos: Card[][] = [];
+      const cum: number[] = [];
+      let total = 0;
+      r.combos.forEach((c, i) => {
+        const w = r.weights[i];
+        if (w > 0 && !base[c[0]] && !base[c[1]]) {
+          total += w;
+          combos.push(c);
+          cum.push(total);
+        }
+      });
+      return { combos, cum, total };
+    })
+    .filter((r) => r.total > 0);
+  if (!prepared.length) return 1;
+
+  const pick = (r: (typeof prepared)[number]) => {
+    const x = rng() * r.total;
+    let lo = 0;
+    let hi = r.cum.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (r.cum[mid] > x) hi = mid;
+      else lo = mid + 1;
+    }
+    return r.combos[lo];
+  };
+
+  const missing = 5 - board.length;
+  const taken = new Uint8Array(52);
+  const deck: Card[] = [];
+  const b: Card[] = [];
+  const opp: Card[][] = [];
+  let total = 0;
+  let n = 0;
+  for (let it = 0; it < iterations; it++) {
+    taken.set(base);
+    opp.length = 0;
+    for (const r of prepared) {
+      let combo: Card[] | null = null;
+      for (let tries = 0; tries < 20 && !combo; tries++) {
+        const c = pick(r);
+        if (!taken[c[0]] && !taken[c[1]]) combo = c;
+      }
+      if (!combo) break;
+      taken[combo[0]] = taken[combo[1]] = 1;
+      opp.push(combo);
+    }
+    if (opp.length < prepared.length) continue;
+
+    deck.length = 0;
+    for (let c = 0; c < 52; c++) if (!taken[c]) deck.push(c);
+    b.length = 0;
+    for (const c of board) b.push(c);
+    for (let k = 0; k < missing; k++) {
+      const j = k + randInt(rng, deck.length - k);
+      [deck[k], deck[j]] = [deck[j], deck[k]];
+      b.push(deck[k]);
+    }
+    const heroScore = evaluate([...hero, ...b]);
+    let best = heroScore;
+    let nBest = 1;
+    let heroBest = true;
+    for (const o of opp) {
+      const s = evaluate([o[0], o[1], ...b]);
+      if (s > best) {
+        best = s;
+        nBest = 1;
+        heroBest = false;
+      } else if (s === best) nBest++;
+    }
+    if (heroBest) total += 1 / nBest;
+    n++;
+  }
+  return n ? total / n : 0;
+}
+
 /**
  * Équité d'une main contre nOpp mains aléatoires (sert au coach et aux bots).
  */

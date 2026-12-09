@@ -147,3 +147,16 @@ describe('nom des coups', () => {
     expect(labels(t).slice(-3)).toEqual(['Check', 'Mise', 'Check-raise']);
   });
 });
+
+describe('type des coups', () => {
+  it('enregistre le type normalisé de chaque coup et expose les blindes', () => {
+    const t = new Table(seats([1000, 1000, 1000, 1000]), cfg, seededRng(5));
+    t.startHand(); // bouton 0, PB 1, GB 2, UTG 3
+    expect([t.sbSeat, t.bbSeat]).toEqual([1, 2]);
+    t.act({ type: 'raise', amount: 30 }); // UTG
+    t.act({ type: 'allin' }); // bouton : tapis = relance
+    t.act({ type: 'fold' }); // PB
+    t.act({ type: 'check' }); // GB : check impossible, converti en call
+    expect(t.moves.map((m) => m.type)).toEqual(['raise', 'raise', 'fold', 'call']);
+  });
+});
